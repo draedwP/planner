@@ -58,7 +58,8 @@ test('an expected revision ahead of the stored task is rejected', () => {
   assert.throws(() => applyCheckIn(rows, { ...finish, expectedRevision: 4 }), /Refresh/);
 });
 test('invalid stored revisions are rejected even when the expected revision matches', () => {
-  for (const revision of [-1, 1.5, Number.MAX_SAFE_INTEGER]) {
+  // 0.9999999999999999 + 1 rounds to 2, so checking only the next revision would miss it.
+  for (const revision of [-1, 0.9999999999999999, 1.5, Number.MAX_SAFE_INTEGER]) {
     assert.throws(() => applyCheckIn([{ ...first, revision }], { ...finish, expectedRevision: revision }),
       /Refresh/, `revision ${revision}`);
   }
