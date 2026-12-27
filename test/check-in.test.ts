@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCheckIn, type Task } from '../src/check-in.ts';
+import { applyCheckIn, type Change, type Task } from '../src/check-in.ts';
 
 const first: Task = Object.freeze({
   id: 'a', revision: 3, title: 'Practice', done: false, nextStep: 'Read',
@@ -53,4 +53,17 @@ test('distinct UTC instants are preserved during a repeated local hour', () => {
   for (const plannedAt of ['2027-10-31T00:30:00.000Z', '2027-10-31T01:30:00.000Z']) {
     assert.equal(applyCheckIn(rows, { ...ref, kind: 'reschedule', plannedAt }).plannedAt, plannedAt);
   }
+});
+test('an expected revision ahead of the stored task is rejected', () => {
+  assert.throws(() => applyCheckIn(rows, { ...finish, expectedRevision: 4 }), /Refresh/);
+});
+test('invalid stored revisions are rejected even when the expected revision matches', () => {
+  for (const revision of [-1, 1.5, Number.MAX_SAFE_INTEGER]) {
+    assert.throws(() => applyCheckIn([{ ...first, revision }], { ...finish, expectedRevision: revision }),
+      /Refresh/, `revision ${revision}`);
+  }
+});
+test('an unknown change kind is rejected at runtime', () => {
+  const change = { ...ref, kind: 'archive' } as unknown as Change;
+  assert.throws(() => applyCheckIn(rows, change), /Unknown change/);
 });
