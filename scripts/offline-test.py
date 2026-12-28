@@ -6,9 +6,14 @@ from threading import Thread, Event
 from playwright.sync_api import sync_playwright
 
 class Fixture(SimpleHTTPRequestHandler):
+    unavailable = False
     changed = False
     requested = Event()
     def do_GET(self):
+        # Some Chromium versions keep worker fetches online during page emulation.
+        if self.unavailable:
+            self.close_connection = True
+            return
         if self.changed and self.path == "/index.html":
             self.requested.set()
             self.send_response(200)
@@ -28,6 +33,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Fixture, directory="dist")) a
         page.clock.set_fixed_time("2027-01-01T07:00:00Z")
         page.goto(url)
         page.wait_for_function("navigator.serviceWorker.controller !== null")
+        Fixture.unavailable = True
         context.set_offline(True)
         page.reload()
         page.get_by_role("button", name="Add task", exact=True).click()
@@ -90,6 +96,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Fixture, directory="dist")) a
         page.get_by_text("Offline files incomplete.",exact=False).wait_for()
         page.get_by_text("Repair offline files",exact=True).click()
         page.get_by_text("Repair failed",exact=False).wait_for()
+        Fixture.unavailable = False
         context.set_offline(False)
         Fixture.changed = True
         Fixture.requested.clear()
@@ -100,11 +107,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Fixture, directory="dist")) a
         Fixture.changed = False
         page.get_by_text("Repair offline files",exact=True).click()
         page.get_by_text("Ready for offline startup.",exact=True).wait_for()
+        Fixture.unavailable = True
         context.set_offline(True)
         page.reload()
         page.get_by_text("Proofread",exact=True).wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         context.close()
+        Fixture.unavailable = False
         print(width, "offline reload, edit, mismatched build rejection and repair passed")
     browser.close()
     server.shutdown()
