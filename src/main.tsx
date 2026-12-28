@@ -566,7 +566,8 @@ function App() {
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
               <p>Local snapshot of all-day events and timed starts. Import again to refresh.
-                Recurring events and unsupported times are skipped.</p>
+                Simple daily and weekly repeats need a COUNT of up to 366.
+                Complex rules, edited series and unsupported times are skipped. Up to 2,000 repeat dates per file.</p>
               <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
                 onChange={async e => {
                   const input = e.currentTarget;
@@ -587,7 +588,8 @@ function App() {
                 }} />
               {preview && <>
                 <p role="status">{preview.events.length} events · {preview.skipped} skipped.
-                  This replaces only imported events.</p>
+                  This replaces only imported events.{preview.skipped > 0 &&
+                    " Skipped entries will disappear from your previous snapshot. Cancel to keep it."}</p>
                 <button onClick={() => replaceSnapshot(preview)}>Use snapshot</button>
                 <button onClick={() => stage(null)}>Cancel</button>
               </>}

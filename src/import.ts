@@ -51,7 +51,30 @@ function start(header: string, value: string) {
   return toUtc(day, time).replace(/:00\.000Z$/, ":" + s + ".000Z");
 }
 
-// Local, single-instance events only. Never dereference links or alarms.
+// Expand in source calendar days so a local weekly meeting keeps its wall time.
+function offsets(rule: string | undefined, first: string, remaining: number) {
+  if (rule === undefined) return [0];
+  const parts = new Map<string,string>();
+  for (const part of rule.toUpperCase().split(";")) {
+    const pair = /^(FREQ|INTERVAL|COUNT|BYDAY)=([A-Z0-9]+)$/.exec(part);
+    if (!pair || parts.has(pair[1])) throw Error();
+    parts.set(pair[1], pair[2]);
+  }
+  const freq = parts.get("FREQ");
+  if (freq !== "DAILY" && freq !== "WEEKLY") throw Error();
+  if (parts.has("BYDAY")) {
+    const weekday = ["SU","MO","TU","WE","TH","FR","SA"][new Date(first).getUTCDay()];
+    if (freq !== "WEEKLY" || parts.get("BYDAY") !== weekday) throw Error();
+  }
+  const count = parts.get("COUNT") ?? "";
+  const interval = parts.get("INTERVAL") ?? "1";
+  if (![count,interval].every(v => /^[1-9][0-9]*$/.test(v)) ||
+      Number(count) > Math.min(366,remaining)) throw Error();
+  const step = Number(interval) * (freq === "WEEKLY" ? 7 : 1);
+  return Array.from({length:Number(count)}, (_,i)=>i*step);
+}
+
+// Local snapshots only. Never dereference links or alarms.
 export function parseCalendar(text: string): Omit<Snapshot, "version"> {
   const lines = text.trim().replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
   const invalid = () => Error("Choose a complete iCalendar file.");
@@ -60,6 +83,10 @@ export function parseCalendar(text: string): Omit<Snapshot, "version"> {
   const events: CalendarEntry[] = [];
   const stack: string[] = [];
   const fields = new Map<string, string>();
+  const overrides = new Set<string>();
+  const series = new Map<CalendarEntry,string>();
+  let exclusions: string[] = [];
+  let budget = 2000;
   let skipped = 0;
   let unsupported = false;
   let header = "";
@@ -74,12 +101,15 @@ export function parseCalendar(text: string): Omit<Snapshot, "version"> {
       stack.push(value.toUpperCase());
       if (stack.length === 1) {
         fields.clear();
+        exclusions = [];
         unsupported = false;
         header = "";
       }
     } else if (key === "END") {
       if (stack.pop() !== value.toUpperCase()) throw invalid();
       if (stack.length || value.toUpperCase() !== "VEVENT") continue;
+      const uid = fields.get("UID");
+      if (uid && fields.has("RECURRENCE-ID")) overrides.add(uid);
       try {
         if (unsupported || fields.get("STATUS")?.toUpperCase() === "CANCELLED")
           throw Error();
@@ -87,17 +117,41 @@ export function parseCalendar(text: string): Omit<Snapshot, "version"> {
         const plannedAt = allDay ? null : start(header, fields.get("DTSTART") ?? "");
         const title = fields.get("SUMMARY")?.replace(/\\([nN,;\\])/g,
           (_, c) => /[nN]/.test(c) ? " " : c).trim().slice(0, 180) || "Busy";
-        events.push({
-          ...(allDay ? { allDay } : {}),
-          id: "import:" + events.length, plannedAt, title, event: true,
-          dueAt: null, nextStep: null, moves: 0, revision: 1, done: false,
-        });
+        const raw = fields.get("DTSTART")!;
+        const first = calendarDate(raw.slice(0,8));
+        const rule = fields.get("RRULE");
+        if (exclusions.length && !rule) throw Error();
+        const days = offsets(rule, first, budget);
+        if (rule) budget -= days.length;
+        const excluded = new Set(exclusions.map(value => allDay ? calendarDate(value) : start(header,value)));
+        // Commit only after validating every occurrence, even across a DST gap.
+        const group: CalendarEntry[] = [];
+        for (const delta of days) {
+          const day = addDays(first,delta);
+          const instant = !delta || allDay ? plannedAt :
+            start(header,day.replaceAll("-","")+raw.slice(8));
+          if (excluded.has(instant ?? day)) continue;
+          group.push({
+            ...(allDay ? { allDay: {first:day,until:addDays(allDay.until,delta)} } : {}),
+            id: "import:" + (events.length + group.length), plannedAt:instant, title, event:true,
+            dueAt:null, nextStep:null, moves:0, revision:1, done:false,
+          });
+        }
+        if (rule && uid) for (const item of group) series.set(item,uid);
+        events.push(...group);
       } catch {
         skipped++;
       }
     } else if (stack.length === 1 && stack[0] === "VEVENT") {
-      if (["RRULE","EXRULE","RDATE","RECURRENCE-ID","EXDATE"].includes(name))
-        unsupported = true;
+      if (["EXRULE","RDATE","RECURRENCE-ID"].includes(name)) unsupported = true;
+      if (["UID","RRULE","RECURRENCE-ID"].includes(name)) {
+        if (fields.has(name) || (name === "RRULE" && key !== name)) unsupported = true;
+        fields.set(name,value);
+      }
+      if (name === "EXDATE") {
+        if (key.replace(/^EXDATE/,"DTSTART") !== header) unsupported = true;
+        exclusions.push(...value.split(","));
+      }
       if (name === "DTSTART") {
         if (header) unsupported = true;
         header = key;
@@ -111,6 +165,14 @@ export function parseCalendar(text: string): Omit<Snapshot, "version"> {
     }
   }
   if (stack.length) throw invalid();
-  if (!events.length) throw Error("No supported events. Use one-time all-day events or times in UTC or Europe/Tallinn.");
-  return { events, skipped };
+  // A detached edit may follow its master. Never show the original slot as fixed.
+  const ignored = new Set<string>();
+  const supported = events.filter(item => {
+    const uid = series.get(item);
+    if (!uid || !overrides.has(uid)) return true;
+    ignored.add(uid);
+    return false;
+  });
+  if (!supported.length) throw Error("No supported events. Use all-day dates or times in UTC or Europe/Tallinn.");
+  return { events:supported, skipped:skipped + ignored.size };
 }

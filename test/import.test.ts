@@ -57,3 +57,24 @@ test("reject invalid, recurring and ambiguous all-day events without expanding r
   }
   assert.throws(()=>parse("DTSTART;VALUE=DATE:20270229"));
 });
+
+test("weekly snapshots preserve Tallinn time through DST and honor exclusions",()=>{
+  const result = parse("DTSTART;TZID=Europe/Tallinn:20270321T120000\nRRULE:FREQ=WEEKLY;COUNT=4;BYDAY=SU\nEXDATE;TZID=Europe/Tallinn:20270404T120000,20270411T120000");
+  assert.deepEqual(result.events.map(e=>e.plannedAt),["2027-03-21T10:00:00.000Z","2027-03-28T09:00:00.000Z"]);
+  assert.equal(new Set(result.events.map(e=>e.id)).size,2);
+});
+test("daily snapshots shift whole spans and preserve UTC starts",()=>{
+  const result = parse("DTSTART;VALUE=DATE:20271231\nDURATION:P2D\nRRULE:FREQ=DAILY;INTERVAL=3;COUNT=3\nEXDATE;VALUE=DATE:20280103",
+    utc+"\nRRULE:COUNT=2;FREQ=DAILY");
+  assert.deepEqual(result.events[1].allDay,{first:"2028-01-06",until:"2028-01-08"});
+  assert.equal(result.events[3].plannedAt,"2027-01-02T22:00:00.000Z");
+});
+test("skip whole series on ambiguous rules, overrides and unsafe expansion",()=>{
+  const series = utc+"\nRRULE:FREQ=WEEKLY;COUNT=3";
+  for (const suffix of [";INTERVAL=0",";BYDAY=MO",";COUNT=2",";BYDAY=FR,SA",";UNTIL=20270102","\nEXDATE:bad","\nRRULE:FREQ=DAILY;COUNT=2"]) {
+    assert.equal(parse(utc,series+suffix).events.length,1);
+  }
+  assert.equal(parse(utc,series+"\nUID:abc",utc+"\nUID:abc\nRECURRENCE-ID:20270101T220000Z").skipped,2);
+  assert.equal(parse(utc,utc+"\nRRULE:FREQ=DAILY;COUNT=99999999").events.length,1);
+  assert.equal(parse(utc,"DTSTART;TZID=Europe/Tallinn:20270327T033000\nRRULE:FREQ=DAILY;COUNT=2").events.length,1);
+});

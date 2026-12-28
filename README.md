@@ -10,7 +10,7 @@ For offline startup and optional private sync follow [the server guide](docs/pri
 
 A title is enough to create a task. Expand **Area and estimate** to add a short label and an estimated number of minutes. These appear on Today and Tasks. Each recurring occurrence can be edited separately. Estimates leave focus timers and deadlines unchanged.
 
-Today recommends up to three tasks. Calendar accepts read-only snapshots of timed starts and all-day events. Multi-day events appear on each covered date, excluding the iCalendar end date. Imported events stay on the device. Refresh by importing a new file. Recurring calendar events are skipped.
+Today recommends up to three tasks. Calendar accepts read-only snapshots of timed starts and all-day events. Multi-day events appear on each covered date, excluding the iCalendar end date. Imported events stay on the device. Refresh by importing a new file. Simple daily and weekly series support COUNT (1–366), INTERVAL and EXDATE with the same date or time format after DTSTART. Weekly BYDAY must match the single start weekday. The importer allows 2,000 repeat dates per file before exclusions. Open-ended rules, detached edits, and series with ambiguous or missing Tallinn times are skipped. Check the preview before replacing the local snapshot.
 Reminders run while the app is open. Check-ins use a manual ChatGPT copy and paste step.
 Choose **Check in with ChatGPT**, copy the question and open ChatGPT. The link sends no task or reply content. Return to the same Daymark browser profile or installed app to review and confirm the reply. The current question token survives closing the tab when local storage is available. The reply and preview are not retained. If the task or check-in period changes, start again.
 
