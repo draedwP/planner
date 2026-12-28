@@ -1,4 +1,5 @@
 """Synthetic owner confirmation against the loopback server."""
+from datetime import date as local_date, timedelta
 import os, secrets, socket, subprocess, time
 from playwright.sync_api import sync_playwright
 
@@ -53,6 +54,26 @@ with sync_playwright() as pw:
             assert not row["done"] and row["revision"] == 2
             assert get("question",reader).status == 204
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # A second device should not ask the same question after pulling the task.
+            other = browser.new_page(viewport={"width":1280 if width==390 else 390,"height":844})
+            other.set_default_timeout(3000)
+            date, period = prompt.split()[1:3]
+            hour = "10" if period=="Morning" else "19"
+            other.clock.set_fixed_time(date+"T"+hour+":00:00Z")
+            other.goto(url)
+            other.get_by_text("Private sync · Europe/Tallinn",exact=True).click()
+            other.locator("[name=access]").fill(owner)
+            other.get_by_text("Sync now",exact=True).click()
+            other.get_by_text("Verified 1 items").wait_for()
+            other.get_by_text("Check-in confirmed on the server",exact=True).wait_for()
+            assert other.locator("#daily-card").count()==0
+            other.reload()
+            other.get_by_text("Check-in confirmed on the server",exact=True).wait_for()
+            tomorrow = local_date.fromisoformat(date) + timedelta(days=1)
+            other.clock.set_fixed_time(tomorrow.isoformat()+"T10:00:00Z")
+            other.reload()
+            other.locator("#daily-card").wait_for()
+            other.close()
             print(width, "preview, edit, confirmation and verified sync passed")
             page.close()
         finally:

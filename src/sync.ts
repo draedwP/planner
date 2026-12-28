@@ -63,7 +63,8 @@ export function reconcile(base: Entry[], local: Entry[], remote: Entry[], sent: 
 
 // remember must save its rows before the upload starts. Pass them back as sent on the next try.
 export async function exchange(token: string, base: Entry[], local: Entry[],
-    sent: Entry[] = [], remember: (sent: Entry[]) => Promise<void> = async () => {}) {
+    sent: Entry[] = [], remember: (sent: Entry[]) => Promise<void> = async () => {},
+    onConfirmed?: (slots: string[]) => void) {
   async function request(body?: string) {
     const response = await fetch("/api/tasks", {
       method: body ? "PUT" : "GET", body, redirect: "error", cache: "no-store",
@@ -72,11 +73,15 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
     });
     if (response.status === 409) throw Error("Another device saved changes. Retry sync.");
     if (!response.ok) pause("Sync unavailable. Check the server and access key.");
-    const { version, rows } = await response.json();
+    const { version, rows, confirmed = [] } = await response.json();
+    if (!Array.isArray(confirmed) || confirmed.length > 2 || confirmed.some(slot =>
+      typeof slot !== "string" || !/^\d{4}-\d{2}-\d{2} (Morning|Evening)$/.test(slot)))
+      throw Error("Invalid check-in status");
     if (!Number.isSafeInteger(version)) throw Error("Invalid sync response");
-    return { version, rows: checked(rows) };
+    return { version, rows: checked(rows), confirmed };
   }
   const server = await request();
+  let confirmed = server.confirmed;
   const rows = reconcile(base, local, server.rows, sent);
   if (!equal(rows, server.rows)) {
     const known = new Set([...base, ...sent].map(row => JSON.stringify(row)));
@@ -88,6 +93,8 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
     const saved = await request(JSON.stringify({version: server.version, rows}));
     if (!equal(saved.rows, rows) || saved.version !== server.version + 1)
       throw Error("Could not verify sync");
+    confirmed = saved.confirmed;
   }
+  onConfirmed?.(confirmed);
   return rows;
 }

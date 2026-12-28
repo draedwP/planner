@@ -6,6 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
+import { dayKey } from "../src/calendar.ts";
 import { answer } from "../src/daily.ts";
 import { checked } from "../src/sync.ts";
 
@@ -170,6 +171,9 @@ createServer(async (req,res) => {
     } else return fail(405);
     if (!result) return fail(409);
     res.setHeader("Content-Type","application/json");
-    res.end(JSON.stringify({version:result.version,rows:JSON.parse(String(result.rows))}));
+    const day = dayKey(new Date().toISOString());
+    const confirmed = [day+" Morning",day+" Evening"].filter(slot=>answered.get(slot));
+    res.end(JSON.stringify({version:result.version,rows:JSON.parse(String(result.rows)),
+      confirmed:confirmed.length ? confirmed : undefined}));
   } catch { fail(400); }
 }).listen(Number(process.env.PORT || 4188),"127.0.0.1");

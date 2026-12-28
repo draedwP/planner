@@ -25,11 +25,14 @@ import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { ServerReply } from "./ServerReply.tsx";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
   return raw ? JSON.parse(raw) : { rows: [], timer: null };
+}
+function answeredSlot(data: Data, current = period(new Date().toISOString(),data.morning,data.evening)) {
+  return current && data.confirmed?.includes(current) ? current : data.answered;
 }
 function display(
   day: string,
@@ -85,15 +88,16 @@ function App() {
       // The planner lock is held only while saving, so tasks stay editable during a slow sync.
       await navigator.locks.request(key + ".sync", async () => {
         const start = read();
+        let confirmed: string[] = [];
         const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
           navigator.locks.request(key, () => {
             localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
-          }));
+          }), slots => { confirmed = slots; });
         await navigator.locks.request(key, () => {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
           const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
-          const next = { ...d, rows, timer, synced, sent: undefined };
+          const next = { ...d, rows, timer, synced, confirmed, sent: undefined };
           localStorage.setItem(key, JSON.stringify(next));
           set(next);
         });
@@ -367,7 +371,7 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
-        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>read().answered}/>
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>answeredSlot(read())}/>
         {page === "Today" && (
           <div className="grid">
             <div>
@@ -435,10 +439,10 @@ function App() {
               {picks.length < 2 && <small>Room for another task</small>}
             </div>
             <aside>
-              {main && slot && data.answered !== slot && (
+              {main && slot && answeredSlot(data,slot) !== slot && (
                 <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
                   submit={changeRequest => change(d => {
-                    if (d.answered === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
+                    if (answeredSlot(d,slot) === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
                       throw Error("This check-in has closed.");
                     return {
                       ...d, answered: slot, rows: answer(d.rows, changeRequest),
@@ -446,7 +450,8 @@ function App() {
                     };
                   })}/>
               )}
-              {slot && data.answered === slot && <p role="status">Check-in saved on this device</p>}
+              {slot && answeredSlot(data,slot) === slot && <p role="status">{data.confirmed?.includes(slot)
+                ? "Check-in confirmed on the server" : "Check-in saved on this device"}</p>}
               <section id="deadline-card" tabIndex={-1}>
                 {alertTag && <div id="alerted-deadline">
                   <b>Deadline reminder</b>

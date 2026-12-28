@@ -81,3 +81,19 @@ test("another device's version is still kept after a lost response",async t=>{
   assert.deepEqual(rows[0],done);
   assert.ok(rows.some(r=>r.nextStep==="Send"));
 });
+
+test("sync exposes only verified confirmation periods, including after upload",async t=>{
+  const slot = "2027-01-03 Morning";
+  let broken = false;
+  const seen:string[][] = [];
+  t.mock.method(globalThis,"fetch",async (_url:string, init:RequestInit)=>{
+    if (init.method==="GET") return Response.json({version:1,rows:[row],confirmed:[slot]});
+    return Response.json({version:2,rows:[edited],confirmed:broken ? ["unknown"] : [slot,"2027-01-03 Evening"]});
+  });
+  const run = (local:Entry[])=>exchange("key",[row],local,[],undefined,slots=>seen.push(slots));
+  await run([row]);
+  await run([edited]);
+  broken = true;
+  await assert.rejects(run([edited]),/Invalid check-in status/);
+  assert.deepEqual(seen,[[slot],[slot,"2027-01-03 Evening"]]);
+});
