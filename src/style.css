@@ -330,3 +330,6 @@ form .primary {
 .handoff { margin-top: 16px; overflow-wrap: anywhere; }
 .handoff textarea { width: 100%; margin: 10px 0; padding: 8px; font-size: 16px; border-radius: 8px; }
 summary { cursor: pointer; padding: 10px 0; }
+.block.deadline { background: #422e23; color: #ffbf91; }
+.export-titles { display:flex; align-items:center; gap:10px; margin:14px 0; }
+.export-titles input { width:20px; min-height:20px; height:20px; margin:0; flex:none; }

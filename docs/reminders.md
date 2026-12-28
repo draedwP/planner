@@ -51,3 +51,14 @@ A single reminder has the same tag in the browser and on the server, so on one d
 later copy replaces the first. Snoozes and dismissals stay in one browser until that state is
 synced. Decide whether the server or the browser sends system notifications: pass
 `channels: []` to `createReminders` to leave only in-app alerts in the browser.
+
+## Calendar backup
+
+On Calendar, expand **Back up deadline alerts** and download the .ics file.
+The export includes future deadlines on open tasks, even without a planned start.
+Titles are hidden unless you choose to include them. Dates and times remain visible.
+Treat the file as private.
+
+Import it into a separate calendar and check its alert permissions. Delivery while
+Daymark is closed depends on the calendar app. An exported file is a snapshot.
+Replace the previous import after editing deadlines or completing tasks to avoid stale alerts.
