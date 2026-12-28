@@ -447,6 +447,9 @@ function App() {
                   submit={changeRequest => change(d => {
                     if (answeredSlot(d,slot) === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
                       throw Error("This check-in has closed.");
+                    const current = d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
+                    if (!current || current.id !== changeRequest.id || JSON.stringify(current) !== JSON.stringify(main))
+                      throw Error("Your main task changed. Refresh and review it again.");
                     return {
                       ...d, answered: slot, rows: answer(d.rows, changeRequest),
                       timer: changeRequest.kind === "complete" && d.timer?.id === changeRequest.id ? null : d.timer,

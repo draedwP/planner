@@ -147,6 +147,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             page.wait_for_function("k => JSON.parse(localStorage.getItem(k)).synced[0].done", arg=store)
             check("the next sync uploads it without a conflict", len(saved(page)["rows"]) == 2)
 
+        with app([task("original")],width=390,now=morning) as page:
+            page.locator("aside select").select_option("complete")
+            # A competing edit is already saved, but the page hasn't processed its storage event yet.
+            page.evaluate("([key, urgent])=>{const data=JSON.parse(localStorage[key]); data.rows.push(urgent); localStorage[key]=JSON.stringify(data)}",
+                          [store,task("urgent",dueAt="2027-01-12T10:15:00Z")])
+            page.get_by_text("Save check-in",exact=True).click()
+            page.get_by_text("Your main task changed. Refresh and review it again.").wait_for()
+            check("stale main task stays open",not any(t["done"] for t in saved(page)["rows"]))
+
         long = "https://example.test/" + "x" * 160
         with app([task("a", nextStep=long)], width=390) as page:
             check("a long next step does not widen the page",

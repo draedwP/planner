@@ -44,11 +44,25 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Fixture, directory="dist")) a
         prompt = page.get_by_label("Question for ChatGPT").input_value()
         assert "Offline example" not in prompt
         token = next(line.split()[0] for line in prompt.splitlines() if line.endswith(" DONE"))
+        page.close()
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        page.clock.set_fixed_time("2027-01-01T07:15:00Z")
+        page.goto(url)
+        page.get_by_text("Check in with ChatGPT").click()
+        assert page.get_by_label("Question for ChatGPT").input_value() == prompt
+        link = page.get_by_role("link",name="Open ChatGPT")
+        assert link.get_attribute("href") == "https://chatgpt.com/"
+        assert "noreferrer" in link.get_attribute("rel")
         reply = page.get_by_label("ChatGPT reply")
         reply.fill(token+" DONE")
         page.get_by_text("Review reply").click()
         page.get_by_text("Confirm change").wait_for()
         assert page.get_by_role("button", name="Complete Offline example").count()==1
+        assert not page.evaluate("JSON.stringify(localStorage).includes(' DONE')")
+        page.reload()
+        page.get_by_text("Check in with ChatGPT").click()
+        assert reply.input_value()=="" and page.get_by_text("Confirm change").count()==0
         reply.fill(token+" NEXT Proofread")
         assert page.get_by_text("Confirm change").count()==0
         page.get_by_text("Review reply").click()
