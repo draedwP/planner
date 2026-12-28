@@ -29,26 +29,41 @@ function pause(message: string): never {
 
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+// The same conflict always gets the same ID, so retrying a sync cannot copy it twice.
+function conflictId(row: Entry) {
+  const text = JSON.stringify(row);
+  const hashes = [2166136261, 16777619].map(seed => {
+    for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 16777619);
+    return (seed >>> 0).toString(36);
+  });
+  return [row.id, "conflict", row.revision, ...hashes].join(":");
+}
+
 // Never infer deletion from a missing row. Keep both versions on divergent edits.
-export function reconcile(base: Entry[], local: Entry[], remote: Entry[]) {
+// sent holds rows this device uploaded without seeing a response. Finding one of them on the
+// server means this device's upload arrived, not that another device made an edit.
+export function reconcile(base: Entry[], local: Entry[], remote: Entry[], sent: Entry[] = []) {
   const prior = new Map(checked(base).map(t => [t.id, t]));
   const result = new Map(checked(remote).map(t => [t.id, t]));
   for (const id of prior.keys()) {
     if (!result.has(id)) pause("Server history changed. Sync paused.");
   }
+  const own = new Set(sent.map(row => JSON.stringify(row)));
   for (const row of checked(local)) {
     const other = result.get(row.id);
-    if (!other || equal(other, prior.get(row.id))) result.set(row.id, row);
+    if (!other || equal(other, prior.get(row.id)) || own.has(JSON.stringify(other))) result.set(row.id, row);
     else if (!equal(row, other) && !equal(row, prior.get(row.id))) {
-      const id = crypto.randomUUID();
-      result.set(id, { ...row, title: ("Conflict · " + row.title).slice(0,180),
+      const id = conflictId(row);
+      if (!result.has(id)) result.set(id, { ...row, title: ("Conflict · " + row.title).slice(0,180),
         revision: 1, id });
     }
   }
   return [...result.values()];
 }
 
-export async function exchange(token: string, base: Entry[], local: Entry[]) {
+// remember must save its rows before the upload starts. Pass them back as sent on the next try.
+export async function exchange(token: string, base: Entry[], local: Entry[],
+    sent: Entry[] = [], remember: (sent: Entry[]) => Promise<void> = async () => {}) {
   async function request(body?: string) {
     const response = await fetch("/api/tasks", {
       method: body ? "PUT" : "GET", body, redirect: "error", cache: "no-store",
@@ -62,8 +77,14 @@ export async function exchange(token: string, base: Entry[], local: Entry[]) {
     return { version, rows: checked(rows) };
   }
   const server = await request();
-  const rows = reconcile(base, local, server.rows);
+  const rows = reconcile(base, local, server.rows, sent);
   if (!equal(rows, server.rows)) {
+    const known = new Set([...base, ...sent].map(row => JSON.stringify(row)));
+    const uploads = new Set(rows.map(row => JSON.stringify(row)));
+    await remember([...sent, ...local.filter(row => {
+      const text = JSON.stringify(row);
+      return uploads.has(text) && !known.has(text);
+    })]);
     const saved = await request(JSON.stringify({version: server.version, rows}));
     if (!equal(saved.rows, rows) || saved.version !== server.version + 1)
       throw Error("Could not verify sync");

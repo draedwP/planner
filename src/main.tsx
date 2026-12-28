@@ -20,10 +20,10 @@ import { todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { parseCalendar, type Snapshot } from "./import.ts";
-import { exchange } from "./sync.ts";
+import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -57,6 +57,9 @@ function blank(event = false, plannedAt: string | null = null): Entry {
     event,
   };
 }
+import { coach } from "./coach/coach.ts";
+import { ReminderPanel } from "./ReminderPanel.tsx";
+function reminderRows() { return read().rows; }
 function App() {
   const [data, set] = useState(read),
     [now, tick] = useState(Date.now);
@@ -70,21 +73,28 @@ function App() {
   const access = useRef<HTMLInputElement>(null);
   const running = useRef(false);
   const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
-  async function sync(token: string, start = false) {
+  async function sync(token: string, activate = false) {
     if (running.current) return;
     running.current = true;
     pending(true);
     try {
-      await navigator.locks.request(key, async () => {
-        const d = read();
-        const rows = await exchange(token, d.synced ?? [], d.rows);
-        const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
-        const next = { ...d, rows, timer, synced: rows };
-        if (JSON.stringify(next) !== JSON.stringify(d))
+      // The planner lock is held only while saving, so tasks stay editable during a slow sync.
+      await navigator.locks.request(key + ".sync", async () => {
+        const start = read();
+        const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
+          navigator.locks.request(key, () => {
+            localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
+          }));
+        await navigator.locks.request(key, () => {
+          const d = read();
+          const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
+          const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
+          const next = { ...d, rows, timer, synced, sent: undefined };
           localStorage.setItem(key, JSON.stringify(next));
-        if (start) enable(true);
-        set(next);
-        report("Verified " + rows.length + " items at " + timeKey(new Date().toISOString()));
+          set(next);
+        });
+        if (activate) enable(true);
+        report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
       });
     } catch (e) {
       if (e instanceof Error && e.name === "SyncPaused") enable(false);
@@ -130,7 +140,9 @@ function App() {
   const today = dayKey(new Date(now).toISOString()),
     day = selected || today;
   const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
-  const { picks, deadline, overdue } = todayPlan(rows, today, now);
+  const suggestions = coach(rows, now);
+  const picks = suggestions.main ? [suggestions.main.task, ...suggestions.extras.map(item => item.task)] : [];
+  const { deadline, overdue } = todayPlan(rows, today, now);
   const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
@@ -165,7 +177,8 @@ function App() {
   }, [timer, left]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (!edit && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
+      const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
+      if (!edit && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
         e.preventDefault();
         open(blank());
       }
@@ -184,7 +197,8 @@ function App() {
         set(result);
         report("");
         warn("");
-        open(null);
+        // Close only the editor this change came from, not one opened while it was saving.
+        open((current) => (current === edit ? null : current));
         tick(Date.now());
       });
     } catch (e) {
@@ -310,6 +324,7 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows}/>
         {page === "Today" && (
           <div className="grid">
             <div>
@@ -324,10 +339,9 @@ function App() {
                       </button>
                     </div>
                     <p>
-                      {main.nextStep ||
-                        (main.moves >= 2
-                          ? "What could you do in two minutes?"
-                          : "")}
+                      {suggestions.main?.task.id === main.id
+                        ? suggestions.main.step || suggestions.main.why
+                        : main.nextStep}
                     </p>
                     {main.plannedAt && (
                       <small>Planned {stamp(main.plannedAt)}</small>
@@ -465,7 +479,7 @@ function App() {
             <div className="week">
               {weekDays(day).map((d) => (
                 <div key={d} className={day === d ? "selected" : ""}>
-                  <button onClick={() => select(d)}>
+                  <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
                     {display(d, { weekday: "short", day: "numeric" })}
                   </button>
                   {calendar

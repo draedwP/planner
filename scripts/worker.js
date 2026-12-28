@@ -24,3 +24,12 @@ self.addEventListener("fetch", event => {
     (await cache.match(path)) || fetch(req)
   ));
 });
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window" });
+    const planner = windows.find(client => new URL(client.url).pathname === "/");
+    return planner ? planner.focus() : self.clients.openWindow("/");
+  })());
+});

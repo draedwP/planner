@@ -15,6 +15,10 @@ h2,
 p {
   margin: 0;
 }
+p,
+small {
+  overflow-wrap: anywhere;
+}
 header,
 nav,
 button,
@@ -181,6 +185,16 @@ small {
 .due,
 [role="alert"] {
   color: #ffbf91;
+}
+/* Keep errors visible when the control that caused them is further down the page. */
+main > [role="alert"] {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  padding: 10px 14px;
+  border: 1px solid;
+  border-radius: 12px;
+  background: #191f26;
 }
 aside section {
   margin-bottom: 18px;

@@ -25,3 +25,10 @@ test("empty, unsupported or truncated imports cannot replace a snapshot", () => 
   assert.throws(() => parse("DTSTART:20270101T120000"));
   assert.throws(() => parseCalendar("BEGIN:VCALENDAR\n"+event(utc)));
 });
+test("quoted parameters never leak into titles or hide a Tallinn time", () => {
+  const result = parse(utc + '\nSUMMARY;ALTREP="https://example.test/private":Meeting: part 2',
+    'DTSTART;TZID="Europe/Tallinn":20270601T120000\nSUMMARY:Quoted');
+  assert.deepEqual(result.events.map(e => [e.title, e.plannedAt]), [
+    ["Meeting: part 2", "2027-01-01T22:00:00.000Z"], ["Quoted", "2027-06-01T09:00:00.000Z"],
+  ]);
+});
