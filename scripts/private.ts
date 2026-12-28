@@ -24,6 +24,11 @@ const write = db.prepare("UPDATE planner SET version=version+1,rows=? WHERE id=1
 db.exec("CREATE TABLE IF NOT EXISTS answered_slots (slot TEXT PRIMARY KEY)");
 const answered = db.prepare("SELECT 1 FROM answered_slots WHERE slot=?");
 const claim = db.prepare("INSERT OR IGNORE INTO answered_slots VALUES(?)");
+// Only the two latest successful confirmations need a recovery record.
+db.exec("CREATE TABLE IF NOT EXISTS question_receipts (receipt TEXT PRIMARY KEY, slot TEXT UNIQUE, task_id TEXT, revision INTEGER)");
+const recordReceipt = db.prepare("INSERT INTO question_receipts VALUES(?,?,?,?)");
+const findReceipt = db.prepare("SELECT slot,task_id,revision FROM question_receipts WHERE receipt=?");
+const trimReceipts = db.prepare("DELETE FROM question_receipts WHERE rowid NOT IN (SELECT rowid FROM question_receipts ORDER BY rowid DESC LIMIT 2)");
 const files = new Set(readdirSync("dist", {recursive:true, encoding:"utf8"}));
 const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css",
   ".svg":"image/svg+xml", ".png":"image/png", ".webmanifest":"application/manifest+json"};
@@ -45,11 +50,13 @@ createServer(async (req,res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   try {
-    if (questionKey && req.url === "/api/question") {
-      const reading = req.method === "GET";
+    const status = req.url === "/api/question/status";
+    if (questionKey && (req.url === "/api/question" || status)) {
+      const reading = !status && req.method === "GET";
       const required = reading ? Buffer.from("Bearer " + questionKey) : expected;
       const supplied = Buffer.from(req.headers.authorization || "");
       if (supplied.length !== required.length || !timingSafeEqual(supplied,required)) return fail(401);
+      if (status && req.method !== "POST") return fail(405);
       if (!reading && req.method !== "POST" && req.method !== "PUT") return fail(405);
       const parts = [];
       if (!reading) {
@@ -62,10 +69,20 @@ createServer(async (req,res) => {
       }
       const current = read.get()!;
       const rows = checked(JSON.parse(String(current.rows)));
+      const body = Buffer.concat(parts).toString();
+      if (status) {
+        if (!/^[a-f0-9]{64}$/.test(body)) return fail(400);
+        const saved = findReceipt.get(body);
+        if (!saved) return fail(404);
+        const task = rows.find(row=>row.id === saved.task_id);
+        if (!task || task.revision !== saved.revision) return fail(409);
+        res.setHeader("Content-Type","application/json");
+        res.end(JSON.stringify({slot:saved.slot,task}));
+        return;
+      }
       const card = currentQuestion(rows,new Date(),key,times);
       if (!card || answered.get(card.slot)) return fail(reading ? 204 : 409);
       res.setHeader("Content-Type","application/json");
-      const body = Buffer.concat(parts).toString();
       if (reading) {
         res.end(JSON.stringify({prompt:card.prompt}));
       } else if (req.method === "POST") {
@@ -83,8 +100,11 @@ createServer(async (req,res) => {
           if (!claim.run(card.slot).changes || !write.get(encoded,current.version)) return fail(409);
           const verified = read.get()!;
           if (verified.rows !== encoded) return fail(409);
+          const task = next.find(t=>t.id===change.id)!;
+          recordReceipt.run(receipt,card.slot,task.id,task.revision);
+          trimReceipts.run();
           db.exec("COMMIT");
-          res.end(JSON.stringify({version:verified.version,task:next.find(t=>t.id===change.id)}));
+          res.end(JSON.stringify({version:verified.version,task}));
         } finally {
           if (db.isTransaction) db.exec("ROLLBACK");
         }

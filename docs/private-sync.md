@@ -42,3 +42,17 @@ online to let the new worker take over. Check again before going offline.
 This check covers startup files only. It does not back up task data, verify
 device notification delivery or guarantee that the browser will retain files
 after storage cleanup. Run it in the installed app as well as the browser.
+
+## Recover a check-in after a connection loss
+
+If confirmation is uncertain, reconnect and choose **Check saved result** in
+the same tab. Daymark checks the receipt, check-in period and exact updated task
+before reporting success. This check never resubmits the reply. If there is no
+match or the task changed, sync and inspect the task before deciding what to do.
+**Discard local reply** clears the form and leaves server changes intact.
+
+The private server keeps the last two successful receipt records in SQLite.
+Each contains an opaque receipt, slot, task ID and revision. The owner-only
+POST to `/api/question/status` accepts the receipt as plain text in the body.
+The question reader key cannot use this endpoint. The browser keeps the pending
+reply in memory only. If the tab closes, sync to check the latest task state.

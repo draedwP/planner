@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-    for width in (390, 1280):
+    for width, lost in [(390,False),(1280,False),(390,True),(1280,True)]:
         owner, reader = secrets.token_hex(32), secrets.token_hex(32)
         url = "http://127.0.0.1:4198"
         env = dict(PATH=os.environ["PATH"], PORT="4198", DAYMARK_DB=":memory:",
@@ -51,9 +51,49 @@ with sync_playwright() as pw:
             click("Review server reply")
             page.get_by_text("Practice · Keep open").wait_for()
             assert get("tasks",owner).json()["version"] == 1
+            if lost:
+                # The connection can fail before the server sees any write.
+                page.route("**/api/question",lambda r:r.abort(),times=1)
+                click("Confirm server change")
+                click("Check saved result")
+                page.get_by_text("No matching receipt found",exact=False).wait_for()
+                assert get("tasks",owner).json()["version"]==1
+                assert not page.get_by_text("Verified on the server").count()
+                click("Discard local reply")
+                assert not field.input_value() and not field.is_disabled()
+                field.fill(token+" NEXT Revise")
+                click("Review server reply")
+                page.get_by_text("Practice · Keep open").wait_for()
+                uploads = []
+                def interrupt(route):
+                    if route.request.method=="PUT":
+                        uploads.append(1)
+                        assert route.fetch().ok
+                        route.abort()
+                    else:
+                        route.continue_()
+                page.route("**/api/question",interrupt)
             click("Confirm server change")
+            if lost:
+                page.get_by_text("Check saved result",exact=True).wait_for()
+                assert field.is_disabled()
+                assert page.get_by_text("Review server reply",exact=True).count()==0
+                assert not page.get_by_text("Verified on the server").count()
+                assert get("tasks",owner).json()["version"]==2
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.route("**/api/question/status",lambda r:r.fulfill(status=503),times=1)
+                click("Check saved result")
+                page.get_by_text("Unable to check",exact=False).wait_for()
+                page.route("**/api/question/status",lambda r:r.fulfill(json={"slot":"wrong","task":{}}),times=1)
+                click("Check saved result")
+                page.get_by_text("The saved result does not match",exact=False).wait_for()
+                click("Check saved result")
+                assert uploads==[1]
             page.get_by_text("Verified on the server").wait_for()
             page.wait_for_function("JSON.parse(localStorage['daymark.local.1']).rows[0].nextStep === 'Revise'")
+            assert field.input_value()==""
+            assert get("tasks",owner).json()["version"]==2
+            assert token not in page.evaluate("JSON.stringify(localStorage)")
             row = get("tasks",owner).json()["rows"][0]
             assert not row["done"] and row["revision"] == 2
             assert get("question",reader).status == 204
@@ -79,7 +119,7 @@ with sync_playwright() as pw:
             other.reload()
             other.locator("#daily-card").wait_for()
             other.close()
-            print(width, "preview, edit, confirmation and verified sync passed")
+            print(width, "lost response" if lost else "normal", "preview, edit, confirmation and verified sync passed")
             page.close()
         finally:
             server.terminate()

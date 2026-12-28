@@ -32,6 +32,9 @@ try {
   assert.deepEqual(preview,{id:"fixture",expectedRevision:1,kind:"complete"});
   assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows});
   const save = (key=owner,change=preview) => api("question",key,"PUT",JSON.stringify({change,receipt}));
+  const verify = (key=owner, value=receipt) => api("question/status",key,"POST",value);
+  assert.equal((await verify(reader)).status,401);
+  assert.equal((await verify()).status,404);
   assert.equal((await save(reader)).status,401);
   assert.equal((await save(owner,{...preview,kind:"progress",nextStep:"Edit"})).status,409);
   assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows});
@@ -41,8 +44,22 @@ try {
   const saved = await (await api("tasks",owner)).json();
   assert.equal(saved.version,2);
   assert.equal(saved.rows[0].done,true);
+  assert.equal((await verify(owner,"bad")).status,400);
+  assert.equal((await verify(owner,"0".repeat(64))).status,404);
+  assert.equal((await api("question/status",owner)).status,405);
+  for (let i=0;i<2;i++) {
+    const status = await verify();
+    assert.equal(status.headers.get("cache-control"),"no-store");
+    assert.deepEqual(await status.json(),{slot:saved.confirmed[0],task:saved.rows[0]});
+  }
+  assert.deepEqual(await (await api("tasks",owner)).json(),saved);
   saved.rows.push({...rows[0],id:"second"});
   assert.equal((await api("tasks",owner,"PUT",JSON.stringify(saved))).status,200);
   assert.equal((await api("question",reader)).status,204);
+  assert.equal((await verify()).status,200);
+  saved.rows[0].revision++;
+  saved.rows[0].title = "Later edit";
+  assert.equal((await api("tasks",owner,"PUT",JSON.stringify({...saved,version:3}))).status,200);
+  assert.equal((await verify()).status,409);
   console.log("Scoped question and owner confirmation passed");
 } finally { child.kill(); }
