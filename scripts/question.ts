@@ -19,6 +19,10 @@ export function currentQuestion(rows: Entry[], now: Date, secret: string, times:
     .update(JSON.stringify(["daymark-question-v1",slot,task.id,task.revision]))
     .digest("hex").slice(0,32);
   return {
+    slot,
+    receipt: (change: unknown) => createHmac("sha256",secret)
+      .update(JSON.stringify(["daymark-confirm-v1",token,change]))
+      .digest("hex"),
     prompt: question(slot, token),
     preview: (reply: string) => proposal(reply, token, task),
   };

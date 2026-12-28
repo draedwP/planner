@@ -31,3 +31,10 @@ test("prompt is opaque and preview rejects changed targets, stale revisions and 
   for (const other of [card(next),card([{...task,id:"private:3"}]),card([task],"19:00")])
     assert.throws(()=>other!.preview(reply));
 });
+test("an owner preview receipt expires when the slot, task or revision changes",()=>{
+  const change = {id:task.id,expectedRevision:3,kind:"complete"};
+  const receipt = card()!.receipt(change);
+  assert.equal(card()!.receipt(change),receipt);
+  for (const other of [card([{...task,revision:4}]),card([{...task,id:"other"}]),card([task],"19:00")])
+    assert.notEqual(other!.receipt(change),receipt);
+});
