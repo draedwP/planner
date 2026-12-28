@@ -86,3 +86,15 @@ for each Tallinn date and period so supporting browsers can replace a
 visible duplicate. A dismissed notification may still reappear if the
 other channel arrives later. Snoozes use separate tags. This opens Daymark
 and does not automatically start a ChatGPT conversation.
+
+### Opening a reminder
+
+Tapping a notification brings Today into view. A daily alert focuses the
+current check-in if available, a deadline alert opens the next deadline
+section, and other alerts open the reminder center. The deadline section
+reflects the current plan and may show a different task from the original
+alert. An open task editor stays intact until saved or closed. A new window
+uses a fixed destination fragment with no task identifiers or titles.
+
+Run scripts/notification-click-test.py after building to exercise simulated
+service worker clicks and offline launches at phone and desktop widths.

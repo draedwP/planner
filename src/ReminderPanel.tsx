@@ -30,7 +30,7 @@ export function ReminderPanel({ readRows, readAnswered, data, slot, now, visible
   const active = agent.active.filter(a =>
     a.taskId !== null || (slot !== data.answered && slot?.toLowerCase().endsWith(a.kind))
   );
-  return <div aria-label="Reminder center" role="region">
+  return <div id="reminder-center" tabIndex={-1} aria-label="Reminder center" role="region">
     {active.map(a => <section key={a.key} style={{marginBottom:12, overflowWrap:"anywhere"}}>
       <strong>{a.title}</strong>
       <p role="status">{describe(a, now)}</p>

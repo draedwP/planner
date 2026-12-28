@@ -10,7 +10,7 @@ export function DailyCard({ task, slot, submit }: {
   const [action, choose] = useState("");
   const [invalid, warn] = useState(false);
   const morning = slot.endsWith("Morning");
-  return <section>
+  return <section id="daily-card" tabIndex={-1}>
     <b>{morning ? "Morning" : "Evening"} check-in</b>
     <h3>{morning ? "What’s the smallest first step?" : "How far did you get?"}</h3>
     <p style={{overflowWrap:"anywhere"}}>{task.title}</p>

@@ -34,7 +34,13 @@ export const browserChannel: Channel = {
     } catch { /* Try the page itself. */ }
     try {
       const shown = new Notification(title, options);
-      shown.onclick = () => { window.focus(); shown.close(); };
+      shown.onclick = () => {
+        window.focus();
+        shown.close();
+        window.dispatchEvent(new CustomEvent("daymark-reminder", {detail:
+          tag.startsWith("check-in:") ? "check-in" : tag.startsWith('["deadline",') ? "deadline" : "reminders"
+        }));
+      };
       return true;
     } catch {
       return false;

@@ -149,6 +149,39 @@ function App() {
   const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
+  const [destination, navigate] = useState("");
+  useEffect(() => {
+    function route(target: unknown) {
+      if (target !== "check-in" && target !== "deadline" && target !== "reminders") return;
+      tick(Date.now());
+      navigate(target);
+    }
+    function worker(event: MessageEvent) {
+      if (event.data?.type === "daymark-reminder") route(event.data.target);
+    }
+    function local(event: Event) { route((event as CustomEvent).detail); }
+    navigator.serviceWorker?.addEventListener("message", worker);
+    window.addEventListener("daymark-reminder", local);
+    if (["#check-in","#deadline","#reminders"].includes(location.hash)) {
+      route(location.hash.slice(1));
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", worker);
+      window.removeEventListener("daymark-reminder", local);
+    };
+  }, []);
+  useEffect(() => {
+    // Defer navigation until the user finishes editing.
+    if (!destination || edit) return;
+    if (page !== "Today") { go("Today"); return; }
+    const card = destination === "check-in" ? "daily-card" :
+      destination === "deadline" ? "deadline-card" : "reminder-center";
+    const target = document.getElementById(card) ?? document.getElementById("today-title");
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center"});
+    navigate("");
+  }, [destination, page, edit]);
   const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
   const countdown =
     String(Math.floor(left / 60)).padStart(2, "0") +
@@ -318,7 +351,7 @@ function App() {
               })}{" "}
               · Tallinn
             </small>
-            <h1>{page}</h1>
+            <h1 id="today-title" tabIndex={-1}>{page}</h1>
           </div>
           {timer && page !== "Today" && (
             <button onClick={() => go("Today")}>
@@ -407,7 +440,7 @@ function App() {
                   })}/>
               )}
               {slot && data.answered === slot && <p role="status">Check-in saved on this device</p>}
-              <section>
+              <section id="deadline-card" tabIndex={-1}>
                 <b className="due">
                   <Flag size={16} />
                   Next deadline

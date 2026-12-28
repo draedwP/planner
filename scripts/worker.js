@@ -30,7 +30,12 @@ self.addEventListener("notificationclick", event => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window" });
     const planner = windows.find(client => new URL(client.url).pathname === "/");
-    return planner ? planner.focus() : self.clients.openWindow("/");
+    const tag = event.notification.tag || "";
+    const target = tag.startsWith("check-in:") ? "check-in" :
+      tag.startsWith('["deadline",') || tag === "daymark-deadline" ? "deadline" : "reminders";
+    if (!planner) return self.clients.openWindow("/#" + target);
+    planner.postMessage({type:"daymark-reminder", target});
+    return planner.focus();
   })());
 });
 
