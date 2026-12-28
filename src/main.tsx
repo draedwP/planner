@@ -20,10 +20,10 @@ import { todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { parseCalendar, type Snapshot } from "./import.ts";
-import { exchange } from "./sync.ts";
+import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { answered?: string; synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -69,14 +69,22 @@ function App() {
   async function sync(token: string) {
     pending(true);
     try {
-      await navigator.locks.request(key, async () => {
-        const d = read();
-        const rows = await exchange(token, d.synced ?? [], d.rows);
-        const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
-        const next = { ...d, rows, timer, synced: rows };
-        localStorage.setItem(key, JSON.stringify(next));
-        set(next);
-        report("Verified " + rows.length + " items at " + timeKey(new Date().toISOString()));
+      // The planner lock is held only while saving, so tasks stay editable during a slow sync.
+      await navigator.locks.request(key + ".sync", async () => {
+        const start = read();
+        const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
+          navigator.locks.request(key, () => {
+            localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
+          }));
+        await navigator.locks.request(key, () => {
+          const d = read();
+          const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
+          const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
+          const next = { ...d, rows, timer, synced, sent: undefined };
+          localStorage.setItem(key, JSON.stringify(next));
+          set(next);
+        });
+        report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
       });
     } catch (e) {
       report(e instanceof Error ? e.message : "Sync failed. Local data kept.");
@@ -132,7 +140,8 @@ function App() {
   }, [timer, left]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (!edit && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
+      const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
+      if (!edit && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
         e.preventDefault();
         open(blank());
       }
@@ -151,7 +160,8 @@ function App() {
         set(result);
         report("");
         warn("");
-        open(null);
+        // Close only the editor this change came from, not one opened while it was saving.
+        open((current) => (current === edit ? null : current));
         tick(Date.now());
       });
     } catch (e) {
@@ -432,7 +442,7 @@ function App() {
             <div className="week">
               {weekDays(day).map((d) => (
                 <div key={d} className={day === d ? "selected" : ""}>
-                  <button onClick={() => select(d)}>
+                  <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
                     {display(d, { weekday: "short", day: "numeric" })}
                   </button>
                   {calendar
