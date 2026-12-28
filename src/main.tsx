@@ -23,7 +23,7 @@ import { parseCalendar, type Snapshot } from "./import.ts";
 import { exchange } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { answered?: string; synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -98,7 +98,7 @@ function App() {
     day = selected || today;
   const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
   const { picks, deadline, overdue } = todayPlan(rows, today, now);
-  const slot = period(new Date(now).toISOString());
+  const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
   const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
@@ -348,7 +348,7 @@ function App() {
               {main && slot && data.answered !== slot && (
                 <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
                   submit={changeRequest => change(d => {
-                    if (d.answered === slot || period(new Date().toISOString()) !== slot)
+                    if (d.answered === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
                       throw Error("This check-in has closed.");
                     return {
                       ...d, answered: slot, rows: answer(d.rows, changeRequest),
@@ -480,6 +480,24 @@ function App() {
           </>
         )}
         <footer>
+          <details>
+            <summary>Check-in times · Tallinn</summary>
+            <p>These times control when questions appear on Today on this device.</p>
+            <form key={[data.morning,data.evening].join("/")} onSubmit={e=>{
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const morning = String(fields.get("morning"));
+              const evening = String(fields.get("evening"));
+              change(d=>{
+                if (morning >= evening) throw Error("Morning must come before evening.");
+                return {...d,morning,evening};
+              });
+            }}>
+              <label>Morning<input type="time" required name="morning" defaultValue={data.morning ?? "08:30"}/></label>
+              <label>Evening<input type="time" required name="evening" defaultValue={data.evening ?? "20:30"}/></label>
+              <button>Save times</button>
+            </form>
+          </details>
           <details>
             <summary>Private sync · Europe/Tallinn</summary>
             <p>Sync tasks and manual events with your private Daymark server.

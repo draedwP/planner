@@ -1,3 +1,4 @@
+import { Handoff } from "./Handoff.tsx";
 import { useState } from "react";
 import type { Change } from "./check-in.ts";
 import { toUtc } from "./calendar.ts";
@@ -39,5 +40,6 @@ export function DailyCard({ task, slot, submit }: {
       {invalid && <p role="alert">Choose a valid, unambiguous Tallinn time.</p>}
       {action && <button className="primary">Save check-in</button>}
     </form>
+    <Handoff task={task} slot={slot} submit={submit}/>
   </section>;
 }

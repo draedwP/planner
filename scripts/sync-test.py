@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         for p in (a,b):
             p.set_default_timeout(4000)
             p.goto(url)
-            p.locator("footer summary").click()
+            p.locator("footer summary").filter(has_text="Private sync").click()
             p.locator("[name=access]").fill(key)
         api = url+"/api/tasks"
         assert a.request.get(api).status == 401

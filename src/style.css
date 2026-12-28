@@ -313,3 +313,6 @@ form .primary {
   display: none;
 }
 .repeat small { margin-bottom: 16px; }
+.handoff { margin-top: 16px; overflow-wrap: anywhere; }
+.handoff textarea { width: 100%; margin: 10px 0; padding: 8px; font-size: 16px; border-radius: 8px; }
+summary { cursor: pointer; padding: 10px 0; }
