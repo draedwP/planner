@@ -15,7 +15,8 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
-import { save, todayPlan, type Entry } from "./plan.ts";
+import { repeat } from "./repeat.ts";
+import { todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 type Data = { rows: Entry[]; timer: null | { id: string; end: number } };
@@ -121,9 +122,9 @@ function App() {
       warn(e instanceof Error ? e.message : "Could not save on this device.");
     }
   }
-  function update(item: Entry) {
+  function update(item: Entry, interval = 0, count = 1) {
     change((d) => ({
-      rows: save(d.rows, item),
+      rows: repeat(d.rows, item, interval, count),
       timer: item.done && d.timer?.id === item.id ? null : d.timer,
     }));
   }
@@ -419,7 +420,7 @@ function App() {
                   nextStep: field("step") || null,
                   plannedAt: instant("plan"),
                   dueAt: instant("due"),
-                });
+                }, Number(field("repeat")), Number(field("count")));
               } catch {
                 warn(
                   "Choose a valid Tallinn time outside the skipped or repeated hour.",
@@ -473,6 +474,21 @@ function App() {
                   defaultValue={local(edit.dueAt)}
                 />
               </label>
+            )}
+            {!edit.event && !edit.revision && (
+              <div className="repeat">
+                <label>Repeat
+                  <select name="repeat" defaultValue="0">
+                    <option value="0">Once</option>
+                    <option value="1">Daily</option>
+                    <option value="7">Weekly</option>
+                  </select>
+                </label>
+                <label>Total occurrences (2–52)
+                  <input name="count" type="number" step="any" defaultValue="4"/>
+                </label>
+                <small>Each occurrence can be edited and completed separately.</small>
+              </div>
             )}
             {error && <p role="alert">{error}</p>}
             <button className="primary">Save</button>

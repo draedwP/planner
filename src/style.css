@@ -299,3 +299,17 @@ form .primary {
     min-height: 180px;
   }
 }
+.repeat select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  font: inherit;
+  font-size: 16px;
+  border-radius: 12px;
+  background: #101419;
+}
+.repeat:has(option[value="0"]:checked) :is(label:nth-child(2), small) {
+  display: none;
+}
+.repeat small { margin-bottom: 16px; }
