@@ -41,3 +41,9 @@ test("an overdue task cannot hide the next deadline", () => {
     later,
   );
 });
+test("tasks planned for today come before unplanned tasks", () => {
+  const plain = ["u1", "u2", "u3"].map((id) => ({ ...task, id, plannedAt: null }));
+  const planned = { ...task, id: "planned", plannedAt: "2026-12-30T07:00:00Z" };
+  const { picks } = todayPlan([...plain, planned], "2026-12-30", 0);
+  assert.deepEqual(picks.map((t) => t.id), ["planned", "u1", "u2"]);
+});

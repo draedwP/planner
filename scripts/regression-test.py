@@ -1,0 +1,128 @@
+"""Run after npm run build with Python Playwright and Chromium installed. Synthetic data only."""
+from contextlib import contextmanager
+import json
+import os
+import secrets
+import subprocess
+import tempfile
+import time
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
+
+url = "http://127.0.0.1:4196"
+key = secrets.token_hex(32)
+store = "daymark.local.1"
+failures = []
+
+def task(id, **changes):
+    return {"id": id, "title": "Task " + id, "nextStep": None, "revision": 1, "plannedAt": None,
+            "dueAt": None, "done": False, "moves": 0, "event": False, **changes}
+
+def check(name, passed):
+    print("ok  " if passed else "FAIL", name)
+    if not passed:
+        failures.append(name)
+
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+    env = dict(os.environ, DAYMARK_KEY=key, DAYMARK_DB=tmp + "/test.sqlite", PORT="4196")
+    server = subprocess.Popen(["node", "scripts/private.ts"], env=env)
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+
+    @contextmanager
+    def app(rows, width=1280, now=None):
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        page = context.new_page()
+        page.set_default_timeout(4000)
+        if now:
+            page.clock.set_fixed_time(now)
+        page.goto(url)
+        page.evaluate("([k, d]) => localStorage.setItem(k, d)",
+                      [store, json.dumps({"rows": rows, "timer": None})])
+        page.reload()
+        page.wait_for_timeout(100)
+        try:
+            yield page
+        except PlaywrightError as error:
+            check(str(error).splitlines()[0], False)
+        finally:
+            context.close()
+
+    def saved(page):
+        return json.loads(page.evaluate("k => localStorage.getItem(k)", store))
+
+    def start_sync(page):
+        page.locator("footer summary", has_text="Private sync").click()
+        page.locator("[name=access]").fill(key)
+        page.get_by_text("Sync now", exact=True).click()
+
+    try:
+        time.sleep(0.5)
+        assert server.poll() is None
+        morning = "2027-01-12T10:00:00Z"
+
+        with app([task("a")], now=morning) as page:
+            page.locator("aside select").select_option("progress")
+            page.locator("aside input[name=value]").click()
+            page.keyboard.type("Plan next one")
+            check("typing n in a field does not open the editor",
+                  page.locator("aside input[name=value]").input_value() == "Plan next one"
+                  and not page.locator("dialog").evaluate("d => d.open"))
+        with app([task("a")], now=morning) as page:
+            page.keyboard.press("n")
+            check("the n shortcut still opens the editor", page.locator("dialog").evaluate("d => d.open"))
+
+        with app([task("a"), task("b")]) as page:
+            # Hold another tab's lock so a completion is still saving while a new task is typed.
+            page.evaluate("""k => { navigator.locks.request(k, () => new Promise(r => window.release = r)); }""", store)
+            page.get_by_role("button", name="Complete Task a").click()
+            page.keyboard.press("n")
+            page.locator("[name=title]").fill("Half typed")
+            page.evaluate("release()")
+            page.wait_for_function("k => JSON.parse(localStorage.getItem(k)).rows[0].done", arg=store)
+            page.wait_for_timeout(100)
+            check("an earlier save finishing does not discard a new draft",
+                  page.locator("dialog").evaluate("d => d.open")
+                  and page.locator("[name=title]").input_value() == "Half typed")
+            page.get_by_text("Save", exact=True).click()
+            page.wait_for_function("() => !document.querySelector('dialog').open")
+            check("saving still closes the editor", len(saved(page)["rows"]) == 3)
+
+        with app([task("a"), task("b")]) as page:
+            held = []
+            # Hold only the first request.
+            page.route("**/api/tasks", lambda route: route.continue_() if held else held.append(route))
+            start_sync(page)
+            page.wait_for_timeout(200)
+            page.get_by_role("button", name="Complete Task a").click()
+            page.wait_for_timeout(300)
+            check("tasks can be saved while a sync is waiting", saved(page)["rows"][0]["done"])
+            held[0].continue_()
+            page.get_by_text("Verified").wait_for()
+            data = saved(page)
+            check("an edit made during a sync is kept and still pending",
+                  [r["done"] for r in data["rows"]] == [True, False] and not data["synced"][0]["done"])
+            page.get_by_text("Sync now", exact=True).click()
+            page.wait_for_function("k => JSON.parse(localStorage.getItem(k)).synced[0].done", arg=store)
+            check("the next sync uploads it without a conflict", len(saved(page)["rows"]) == 2)
+
+        long = "https://example.test/" + "x" * 160
+        with app([task("a", nextStep=long)], width=390) as page:
+            check("a long next step does not widen the page",
+                  page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+        with app([task("a"), task("b")], width=390, now=morning) as page:
+            page.locator("aside select").select_option("progress")
+            page.locator("aside input[name=value]").fill("   ")
+            page.get_by_text("Save check-in", exact=True).click()
+            box = page.get_by_role("alert").bounding_box()
+            check("a rejected check-in shows its error on screen", 0 <= box["y"] < 844)
+
+        with app([task("a")], now=morning) as page:
+            page.locator("nav button", has_text="Calendar").click()
+            check("the selected day is exposed to assistive technology",
+                  page.locator(".week [aria-current=date]").inner_text() == "Tue 12")
+    finally:
+        browser.close()
+        server.terminate()
+        server.wait()
+if failures:
+    raise SystemExit(str(len(failures)) + " regressions")
