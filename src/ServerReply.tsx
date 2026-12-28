@@ -1,0 +1,68 @@
+import { useState, type RefObject } from "react";
+import type { Change } from "./check-in.ts";
+import type { Entry } from "./plan.ts";
+import { answer } from "./daily.ts";
+import { dayKey, timeKey } from "./calendar.ts";
+
+type Preview = {change:Change; receipt:string; task:Entry; slot:string};
+export function ServerReply({access, current, refresh}:{
+  access:RefObject<HTMLInputElement|null>;
+  current:()=>Entry|undefined;
+  refresh:(token:string,slot:string,saved:Entry)=>Promise<void>;
+}) {
+  const [reply, edit] = useState("");
+  const [preview, show] = useState<Preview|null>(null);
+  const [note, report] = useState("");
+  const [busy, pending] = useState(false);
+  function check(task:Entry) {
+    if (JSON.stringify(current()) !== JSON.stringify(task))
+      throw Error("Sync first and check that Today shows the same main task.");
+  }
+  async function send(confirm:Preview|null) {
+    pending(true);
+    report("");
+    show(null);
+    try {
+      const token = access.current?.value;
+      if (!token) throw Error("Enter your private sync key first.");
+      if (confirm) check(confirm.task);
+      const response = await fetch("/api/question",{
+        method:confirm ? "PUT" : "POST", redirect:"error", cache:"no-store",
+        signal:AbortSignal.timeout(8000), headers:{Authorization:"Bearer "+token},
+        body:confirm ? JSON.stringify({change:confirm.change,receipt:confirm.receipt}) : reply,
+      });
+      if (!response.ok) throw Error(response.status===404 ? "Question bridge unavailable." :
+        "Check the reply, sync key and current check-in time. Sync before retrying.");
+      const result = await response.json();
+      if (!confirm) {
+        check(result.task);
+        answer([result.task],result.change);
+        show(result);
+        return;
+      }
+      const [expected] = answer([confirm.task],confirm.change);
+      if (JSON.stringify(result.task)!==JSON.stringify(expected))
+        throw Error("Could not verify the saved task. Sync before retrying.");
+      edit("");
+      report("Verified on the server. Check sync status below.");
+      await refresh(token,confirm.slot,expected);
+    } catch (e) {
+      report(e instanceof Error && e.name==="Error" ? e.message : "Could not verify. Sync before retrying.");
+    } finally { pending(false); }
+  }
+  const action = preview?.change;
+  return <details className="handoff">
+    <summary>Reply to a server check-in</summary>
+    <p>For a question from your private server. Sync first, then paste the single reply line.</p>
+    <textarea aria-label="Server check-in reply" disabled={busy} maxLength={512} value={reply}
+      onChange={e=>{edit(e.target.value);show(null);report("");}}/>
+    <button disabled={busy || !reply.trim()} onClick={()=>send(null)}>Review server reply</button>
+    {preview && action && <div>
+      <p>{preview.slot} · {preview.task.title} · {action.kind==="complete" ? "Mark complete" :
+        action.kind==="progress" ? "Keep open · "+action.nextStep :
+        "Move to "+dayKey(action.plannedAt)+" "+timeKey(action.plannedAt)+" Tallinn"}</p>
+      <button disabled={busy} onClick={()=>send(preview)}>Confirm server change</button>
+    </div>}
+    <p role="status">{note}</p>
+  </details>;
+}

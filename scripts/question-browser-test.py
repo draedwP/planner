@@ -1,0 +1,61 @@
+"""Synthetic owner confirmation against the loopback server."""
+import os, secrets, socket, subprocess, time
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    for width in (390, 1280):
+        owner, reader = secrets.token_hex(32), secrets.token_hex(32)
+        url = "http://127.0.0.1:4198"
+        env = dict(PATH=os.environ["PATH"], PORT="4198", DAYMARK_DB=":memory:",
+                   DAYMARK_KEY=owner, DAYMARK_QUESTION_KEY=reader, DAYMARK_MORNING="00:00")
+        server = subprocess.Popen(["node", "scripts/private.ts"], env=env)
+        try:
+            page = browser.new_page(viewport={"width":width,"height":844})
+            page.set_default_timeout(5000)
+            for _ in range(100):
+                assert server.poll() is None
+                try:
+                    with socket.create_connection(("127.0.0.1",4198), timeout=.2):
+                        break
+                except OSError:
+                    time.sleep(.1)
+            else:
+                raise TimeoutError("Private server did not start")
+            page.goto(url)
+            def click(label):
+                page.get_by_text(label, exact=True).click()
+            click("Add task")
+            page.locator("[name=title]").fill("Practice")
+            click("Save")
+            click("Private sync · Europe/Tallinn")
+            page.locator("[name=access]").fill(owner)
+            click("Sync now")
+            page.get_by_text("Verified 1 items").wait_for()
+            def get(path, key):
+                return page.request.get(url+"/api/"+path, headers={"Authorization":"Bearer "+key})
+            prompt = get("question",reader).json()["prompt"]
+            token = next(line.split()[0] for line in prompt.splitlines() if line.endswith(" DONE"))
+            click("Reply to a server check-in")
+            field = page.get_by_label("Server check-in reply")
+            field.fill(token+" DONE")
+            click("Review server reply")
+            page.get_by_text("Practice · Mark complete").wait_for()
+            field.fill(token+" NEXT Revise")
+            assert not page.get_by_text("Confirm server change").count()
+            click("Review server reply")
+            page.get_by_text("Practice · Keep open").wait_for()
+            assert get("tasks",owner).json()["version"] == 1
+            click("Confirm server change")
+            page.get_by_text("Verified on the server").wait_for()
+            page.wait_for_function("JSON.parse(localStorage['daymark.local.1']).rows[0].nextStep === 'Revise'")
+            row = get("tasks",owner).json()["rows"][0]
+            assert not row["done"] and row["revision"] == 2
+            assert get("question",reader).status == 204
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            print(width, "preview, edit, confirmation and verified sync passed")
+            page.close()
+        finally:
+            server.terminate()
+            server.wait()
+    browser.close()

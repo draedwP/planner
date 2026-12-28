@@ -22,6 +22,7 @@ import "./style.css";
 import { parseCalendar, type Snapshot } from "./import.ts";
 import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
+import { ServerReply } from "./ServerReply.tsx";
 import { DailyCard } from "./DailyCard.tsx";
 type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
@@ -575,6 +576,15 @@ function App() {
               report("Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
+            <ServerReply access={access} current={()=>{
+              const d = read();
+              if (JSON.stringify(d.rows)!==JSON.stringify(d.synced)) return;
+              return d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
+            }} refresh={async (token,answered,saved)=>{
+              // Record the slot only after the local task has caught up.
+              await sync(token);
+              await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
+            }}/>
             <p role="status">{syncStatus}</p>
             <PushSettings access={access}/>
           </details>

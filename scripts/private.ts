@@ -69,7 +69,7 @@ createServer(async (req,res) => {
         res.end(JSON.stringify({prompt:card.prompt}));
       } else if (req.method === "POST") {
         const change = card.preview(body);
-        res.end(JSON.stringify({change,receipt:card.receipt(change)}));
+        res.end(JSON.stringify({change,receipt:card.receipt(change),task:card.task,slot:card.slot}));
       } else {
         const {change,receipt} = JSON.parse(body);
         if (typeof receipt !== "string" || !/^[a-f0-9]{64}$/.test(receipt) ||
