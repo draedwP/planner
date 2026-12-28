@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit --strict --skipLibCheck --target es2023 --module esnext --moduleResolution bundler --allowImportingTsExtensions --jsx react-jsx src/main.tsx && vite build",
+    "build": "tsc --noEmit --strict --skipLibCheck --target es2023 --module esnext --moduleResolution bundler --allowImportingTsExtensions --jsx react-jsx src/main.tsx && vite build && node scripts/offline.mjs",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
@@ -15,5 +15,8 @@
     "react-dom": "19.3.1",
     "typescript": "7.1.2",
     "vite": "8.4.6"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2"
   }
 }
