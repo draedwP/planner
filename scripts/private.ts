@@ -1,3 +1,4 @@
+import { currentQuestion, schedule } from "./question.ts";
 import { delivery } from "./push.ts";
 import * as webpush from "web-push";
 import { createServer } from "node:http";
@@ -10,11 +11,18 @@ import { checked } from "../src/sync.ts";
 
 const key = process.env.DAYMARK_KEY;
 if (!key || !/^[a-f0-9]{64}$/.test(key)) throw Error("Set DAYMARK_KEY to 32 random bytes in lowercase hex.");
+const questionKey = process.env.DAYMARK_QUESTION_KEY;
+if (questionKey && (questionKey === key || !/^[a-f0-9]{64}$/.test(questionKey)))
+  throw Error("Use a separate 32-byte random question key in lowercase hex.");
+const times = schedule(process.env.DAYMARK_MORNING, process.env.DAYMARK_EVENING);
 process.umask(0o077);
 const db = new DatabaseSync(process.env.DAYMARK_DB || "daymark.sqlite");
 db.exec("CREATE TABLE IF NOT EXISTS planner (id INTEGER PRIMARY KEY, version INTEGER, rows TEXT); INSERT OR IGNORE INTO planner VALUES(1,0,'[]')");
 const read = db.prepare("SELECT version, rows FROM planner WHERE id=1");
 const write = db.prepare("UPDATE planner SET version=version+1,rows=? WHERE id=1 AND version=? RETURNING version,rows");
+db.exec("CREATE TABLE IF NOT EXISTS answered_slots (slot TEXT PRIMARY KEY)");
+const answered = db.prepare("SELECT 1 FROM answered_slots WHERE slot=?");
+const claim = db.prepare("INSERT OR IGNORE INTO answered_slots VALUES(?)");
 const files = new Set(readdirSync("dist", {recursive:true, encoding:"utf8"}));
 const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css",
   ".svg":"image/svg+xml", ".png":"image/png", ".webmanifest":"application/manifest+json"};
@@ -36,6 +44,52 @@ createServer(async (req,res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   try {
+    if (questionKey && req.url === "/api/question") {
+      const reading = req.method === "GET";
+      const required = reading ? Buffer.from("Bearer " + questionKey) : expected;
+      const supplied = Buffer.from(req.headers.authorization || "");
+      if (supplied.length !== required.length || !timingSafeEqual(supplied,required)) return fail(401);
+      if (!reading && req.method !== "POST" && req.method !== "PUT") return fail(405);
+      const parts = [];
+      if (!reading) {
+        let bytes = 0;
+        for await (const chunk of req) {
+          bytes += chunk.length;
+          if (bytes > 8192) return fail(413);
+          parts.push(chunk);
+        }
+      }
+      const current = read.get()!;
+      const rows = checked(JSON.parse(String(current.rows)));
+      const card = currentQuestion(rows,new Date(),key,times);
+      if (!card || answered.get(card.slot)) return fail(reading ? 204 : 409);
+      res.setHeader("Content-Type","application/json");
+      const body = Buffer.concat(parts).toString();
+      if (reading) {
+        res.end(JSON.stringify({prompt:card.prompt}));
+      } else if (req.method === "POST") {
+        const change = card.preview(body);
+        res.end(JSON.stringify({change,receipt:card.receipt(change)}));
+      } else {
+        const {change,receipt} = JSON.parse(body);
+        if (typeof receipt !== "string" || !/^[a-f0-9]{64}$/.test(receipt) ||
+            !timingSafeEqual(Buffer.from(receipt),Buffer.from(card.receipt(change)))) return fail(409);
+        const next = answer(rows,change);
+        const encoded = JSON.stringify(next);
+        if (Buffer.byteLength(encoded)>1999900) return fail(413);
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          if (!claim.run(card.slot).changes || !write.get(encoded,current.version)) return fail(409);
+          const verified = read.get()!;
+          if (verified.rows !== encoded) return fail(409);
+          db.exec("COMMIT");
+          res.end(JSON.stringify({version:verified.version,task:next.find(t=>t.id===change.id)}));
+        } finally {
+          if (db.isTransaction) db.exec("ROLLBACK");
+        }
+      }
+      return;
+    }
     const checkIn = req.url === "/api/check-in";
     const device = req.url === "/api/push";
     if (!device && !checkIn && req.url !== "/api/tasks") {
