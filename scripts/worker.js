@@ -33,3 +33,15 @@ self.addEventListener("notificationclick", event => {
     return planner ? planner.focus() : self.clients.openWindow("/");
   })());
 });
+
+self.addEventListener("push", event => {
+  let tag = "daymark-deadline";
+  try {
+    const data = event.data?.json();
+    if (typeof data?.tag === "string") tag = data.tag;
+  } catch { /* Use generic copy even if a payload is missing. */ }
+  event.waitUntil(self.registration.showNotification("Daymark", {
+    tag, body: "A deadline is approaching. Open Daymark to review it.",
+    icon: "/icon-192.png",
+  }));
+});

@@ -10,7 +10,7 @@ For offline startup and optional private sync follow [the server guide](docs/pri
 
 Today recommends up to three tasks. Calendar accepts read-only snapshots of timed events.
 Reminders run while the app is open. Check-ins use a manual ChatGPT copy and paste step.
-The app does not schedule ChatGPT messages or deliver closed-app push notifications.
+ChatGPT scheduling is separate. See [optional deadline push](docs/reminders.md) for closed-app alerts.
 
 ## How to collaborate
 

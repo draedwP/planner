@@ -35,22 +35,10 @@ The panel in src/ReminderPanel.tsx reads tasks and manual events. It excludes im
 snapshots, follows local check-in times and hides already answered check-ins.
 The service worker handles notification clicks. Permission is requested only on a user tap.
 
-## Web Push later
+## Delivery model
 
 Without Web Push nothing is delivered while Daymark is closed or suspended. Missed
-reminders appear at the next opening. To add it:
-
-1. On the server, call `collect(rows, state, Date.now())` on a schedule and save the returned
-   state before sending. `upcoming()` gives the next times.
-2. Send each `toMessages(fired, now)` result through a `Channel` whose `deliver` calls the push
-   service. Payloads contain task titles, so use the standard encrypted payload.
-3. In the worker's `push` event, call
-   `self.registration.showNotification(message.title, { body: message.body, tag: message.tag })`.
-
-A single reminder has the same tag in the browser and on the server, so on one device the
-later copy replaces the first. Snoozes and dismissals stay in one browser until that state is
-synced. Decide whether the server or the browser sends system notifications: pass
-`channels: []` to `createReminders` to leave only in-app alerts in the browser.
+reminders appear on return. Server push and calendar backup are optional.
 
 ## Calendar backup
 
@@ -62,3 +50,23 @@ Treat the file as private.
 Import it into a separate calendar and check its alert permissions. Delivery while
 Daymark is closed depends on the calendar app. An exported file is a snapshot.
 Replace the previous import after editing deadlines or completing tasks to avoid stale alerts.
+
+## Optional private deadline push
+
+The private Node server checks synced, unfinished task deadlines every 30 seconds.
+It targets 24 hours, one hour and 15 minutes before each deadline. It retries
+transient failures for up to five minutes. It must remain running with network
+access. Delivery is best effort. Local snoozes, unsynced changes and local
+check-in times are independent of this schedule.
+
+Push is off by default. For private HTTPS hosting, generate a VAPID key pair once
+using the installed web-push CLI. Store the key pair outside the repository and
+supply DAYMARK_PUSH_PUBLIC, DAYMARK_PUSH_PRIVATE and DAYMARK_PUSH_CONTACT
+(a mailto URI) in the server environment. Protect the SQLite file and backups,
+which include device subscription information. Keep the same keys across restarts.
+
+On a trusted device open Private sync, enter the sync key and expand Deadline
+alerts while closed. Check the setup and enable alerts on that device. The
+server sends a generic message tag without the task title. Local browser
+notifications can still show titles. Disable push separately on each device
+before retiring it. Stopping automatic sync does not unregister push.

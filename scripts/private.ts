@@ -1,3 +1,5 @@
+import { delivery } from "./push.ts";
+import * as webpush from "web-push";
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -17,13 +19,26 @@ const files = new Set(readdirSync("dist", {recursive:true, encoding:"utf8"}));
 const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css",
   ".svg":"image/svg+xml", ".png":"image/png", ".webmanifest":"application/manifest+json"};
 const expected = Buffer.from("Bearer " + key);
+const publicKey = process.env.DAYMARK_PUSH_PUBLIC;
+const privateKey = process.env.DAYMARK_PUSH_PRIVATE;
+const contact = process.env.DAYMARK_PUSH_CONTACT;
+const push = publicKey && privateKey && contact ? delivery(db, (device, body, TTL) =>
+  webpush.sendNotification(device, body, {TTL, timeout:8000})) : null;
+if (push) {
+  webpush.setVapidDetails(contact!,publicKey!,privateKey!);
+  setInterval(() => {
+    void push.tick(checked(JSON.parse(String(read.get()!.rows))),Date.now())
+      .catch(() => console.warn("Deadline delivery unavailable"));
+  },30000).unref();
+}
 createServer(async (req,res) => {
   const fail = (status:number) => { res.writeHead(status); res.end(); };
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   try {
     const checkIn = req.url === "/api/check-in";
-    if (!checkIn && req.url !== "/api/tasks") {
+    const device = req.url === "/api/push";
+    if (!device && !checkIn && req.url !== "/api/tasks") {
       const file = req.url === "/" ? "index.html" : req.url!.slice(1);
       const type = types[extname(file) as keyof typeof types];
       if (!files.has(file) || !type || req.method !== "GET") return fail(404);
@@ -33,6 +48,26 @@ createServer(async (req,res) => {
     }
     const token = Buffer.from(req.headers.authorization || "");
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) return fail(401);
+    if (device) {
+      if (!push) return fail(503);
+      if (req.method === "GET") {
+        res.setHeader("Content-Type","application/json");
+        res.end(JSON.stringify({publicKey}));
+        return;
+      }
+      if (!["PUT","DELETE"].includes(req.method || "")) return fail(405);
+      const parts = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size>8192) return fail(413);
+        parts.push(chunk);
+      }
+      const sub = JSON.parse(Buffer.concat(parts).toString());
+      if (req.method === "PUT") push.register(sub,Date.now());
+      else push.remove(sub.endpoint);
+      return fail(204);
+    }
     let result;
     if (checkIn) {
       if (req.method !== "POST") return fail(405);
