@@ -2,6 +2,10 @@ import { dayKey } from "./calendar.ts";
 import type { Task } from "./check-in.ts";
 
 export type Entry = Task & { event: boolean; moves: number };
+// repeat() names later occurrences after the first one: id, id:1, id:2.
+function series(t: Entry) {
+  return t.id.replace(/:\d+$/, "");
+}
 export function todayPlan(rows: Entry[], day: string, now: number) {
   const tasks = rows.filter((t) => !t.done && !t.event);
   const dated = tasks
@@ -9,8 +13,13 @@ export function todayPlan(rows: Entry[], day: string, now: number) {
     .sort((a, b) => a.dueAt!.localeCompare(b.dueAt!));
   const deadline = dated.find((t) => Date.parse(t.dueAt!) >= now);
   const overdue = dated.filter((t) => Date.parse(t.dueAt!) < now);
-  const picks = tasks
-    .filter((t) => !t.plannedAt || dayKey(t.plannedAt) <= day)
+  const ready = tasks.filter((t) => !t.plannedAt || dayKey(t.plannedAt) <= day);
+  // A later open occurrence of the same series replaces a missed one. Tasks still lists both.
+  const replaced = (t: Entry) => t.plannedAt && dayKey(t.plannedAt) < day &&
+    ready.some((other) => other.plannedAt && series(other) === series(t) &&
+      Date.parse(other.plannedAt) > Date.parse(t.plannedAt!));
+  const picks = ready
+    .filter((t) => !replaced(t))
     .sort((a, b) => {
       if (a.plannedAt && b.plannedAt) return Date.parse(a.plannedAt) - Date.parse(b.plannedAt);
       return Number(!a.plannedAt) - Number(!b.plannedAt); // Unplanned tasks come last.

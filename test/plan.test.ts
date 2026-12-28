@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { save, todayPlan } from "../src/plan.ts";
+import { repeat } from "../src/repeat.ts";
 const task = {
   id: "a",
   title: "Draft",
@@ -46,4 +47,22 @@ test("tasks planned for today come before unplanned tasks", () => {
   const planned = { ...task, id: "planned", plannedAt: "2026-12-30T07:00:00Z" };
   const { picks } = todayPlan([...plain, planned], "2026-12-30", 0);
   assert.deepEqual(picks.map((t) => t.id), ["planned", "u1", "u2"]);
+});
+test("only the latest missed occurrence of a series is suggested today", () => {
+  // Daily at 09:00 Tallinn time from 1 to 7 January.
+  const rows = repeat([], { ...task, plannedAt: "2027-01-01T07:00:00.000Z", dueAt: null }, 1, 7);
+  const other = { ...task, id: "other", plannedAt: "2027-01-04T10:00:00.000Z" };
+  const picks = (day: string, list = rows) => todayPlan([...list, other], day, 0).picks.map((t) => t.id);
+  assert.deepEqual(picks("2027-01-04"), ["a:3", "other"]);
+  // With today's occurrence finished, the latest missed one is offered.
+  const finished = rows.map((t) => (t.id === "a:3" ? { ...t, done: true } : t));
+  assert.deepEqual(picks("2027-01-04", finished), ["a:2", "other"]);
+  // An older occurrence moved to today is no longer missed.
+  const moved = rows.map((t) => (t.id === "a" ? { ...t, plannedAt: "2027-01-04T06:00:00.000Z" } : t));
+  assert.deepEqual(picks("2027-01-04", moved), ["a", "a:3", "other"]);
+  assert.equal(rows.filter((t) => !t.done).length, 7);
+});
+test("separate missed tasks and conflict copies are all kept", () => {
+  const rows = ["a", "b", "a:conflict:2:x1:22"].map((id) => ({ ...task, id }));
+  assert.equal(todayPlan(rows, "2027-01-04", 0).picks.length, 3);
 });
