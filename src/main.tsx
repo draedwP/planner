@@ -58,6 +58,7 @@ function blank(event = false, plannedAt: string | null = null): Entry {
   };
 }
 import { coach } from "./coach/coach.ts";
+import { DeadlineExport } from "./DeadlineExport.tsx";
 import { ReminderPanel } from "./ReminderPanel.tsx";
 function reminderRows() { return read().rows; }
 function App() {
@@ -482,6 +483,11 @@ function App() {
                   <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
                     {display(d, { weekday: "short", day: "numeric" })}
                   </button>
+                  {rows.filter(t => !t.event && !t.done && t.dueAt && dayKey(t.dueAt) === d)
+                    .sort((a,b) => a.dueAt!.localeCompare(b.dueAt!))
+                    .map(t => <button key={"due:" + t.id} className="block deadline" onClick={() => open(t)}>
+                      <small>Due {timeKey(t.dueAt!)}</small>{t.title}
+                    </button>)}
                   {calendar
                     .filter((t) => t.plannedAt && dayKey(t.plannedAt) === d)
                     .sort(order)
@@ -493,6 +499,7 @@ function App() {
               <Plus size={16} />
               Fixed event · {display(day)}
             </button>
+            <DeadlineExport rows={rows} now={now}/>
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
               <p>Local snapshot of event starts only. Import again to refresh.
