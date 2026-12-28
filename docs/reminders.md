@@ -90,10 +90,11 @@ and does not automatically start a ChatGPT conversation.
 ### Opening a reminder
 
 Tapping a notification brings Today into view. A daily alert focuses the
-current check-in if available, a deadline alert opens the next deadline
-section, and other alerts open the reminder center. The deadline section
-reflects the current plan and may show a different task from the original
-alert. An open task editor stays intact until saved or closed. A new window
+current check-in if available. Deadline and overdue alerts show the matching
+open occurrence when the app receives its tag and the deadline still matches.
+A stale tag shows a notice. Without a tag, including when a newly opened
+window misses the worker message, Today shows the ordinary deadline section.
+Other alerts open the reminder center. An open task editor stays intact until saved or closed. A new window
 uses a fixed destination fragment with no task identifiers or titles.
 
 Run scripts/notification-click-test.py after building to exercise simulated

@@ -37,9 +37,9 @@ export const browserChannel: Channel = {
       shown.onclick = () => {
         window.focus();
         shown.close();
-        window.dispatchEvent(new CustomEvent("daymark-reminder", {detail:
-          tag.startsWith("check-in:") ? "check-in" : tag.startsWith('["deadline",') ? "deadline" : "reminders"
-        }));
+        window.dispatchEvent(new CustomEvent("daymark-reminder", {detail:{tag, target:
+          tag.startsWith("check-in:") ? "check-in" : tag.startsWith('["deadline",') || tag.startsWith('["overdue",') ? "deadline" : "reminders"
+        }}));
       };
       return true;
     } catch {

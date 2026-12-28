@@ -1,6 +1,7 @@
 """Exercise the installed service worker without showing real notifications."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 from threading import Thread
 from playwright.sync_api import sync_playwright
@@ -40,6 +41,22 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
         assert page.locator("[name=title]").input_value()=="Unfinished draft"
         page.keyboard.press("Escape")
         page.wait_for_selector("#deadline-card:focus")
+        for title, due in [("First","10:00"),("Later","12:00")]:
+            click("Add task")
+            page.locator("[name=title]").fill(title)
+            page.locator("[name=due]").fill("2027-01-01T"+due)
+            click("Save")
+            page.locator("dialog").wait_for(state="hidden")
+        task_id = page.evaluate("JSON.parse(localStorage['daymark.local.1']).rows.find(t=>t.title==='Later').id")
+        def deadline(instant):
+            return json.dumps(["deadline",task_id,instant,60],separators=(",",":"))
+        click("Calendar")
+        tap(deadline("2027-01-01T10:00:00.000Z")+"#1")
+        page.locator("#alerted-deadline").get_by_text("Later",exact=True).wait_for()
+        assert "First" in page.locator("#deadline-card").inner_text()
+        assert task_id not in page.url
+        tap(deadline("2027-01-02T10:00:00.000Z"))
+        page.get_by_text("This deadline changed or is no longer open.").wait_for()
         assert len(context.pages)==1
         context.set_offline(True)
         page.close()

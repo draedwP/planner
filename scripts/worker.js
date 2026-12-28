@@ -32,10 +32,11 @@ self.addEventListener("notificationclick", event => {
     const planner = windows.find(client => new URL(client.url).pathname === "/");
     const tag = event.notification.tag || "";
     const target = tag.startsWith("check-in:") ? "check-in" :
-      tag.startsWith('["deadline",') || tag === "daymark-deadline" ? "deadline" : "reminders";
-    if (!planner) return self.clients.openWindow("/#" + target);
-    planner.postMessage({type:"daymark-reminder", target});
-    return planner.focus();
+      tag.startsWith('["deadline",') || tag.startsWith('["overdue",') || tag === "daymark-deadline" ? "deadline" : "reminders";
+    const client = planner || await self.clients.openWindow("/#" + target);
+    if (!client) return;
+    client.postMessage({type:"daymark-reminder", target, tag});
+    if (planner) return planner.focus();
   })());
 });
 

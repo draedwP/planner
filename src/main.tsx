@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
+import { deadlineTarget } from "./reminders/target.ts";
 import { todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
@@ -149,17 +150,23 @@ function App() {
   const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
+  const [alertTag, rememberAlert] = useState("");
+  const alerted = alertTag ? deadlineTarget(rows, alertTag) : undefined;
   const [destination, navigate] = useState("");
   useEffect(() => {
-    function route(target: unknown) {
+    function route(target: unknown, tag?: unknown) {
       if (target !== "check-in" && target !== "deadline" && target !== "reminders") return;
       tick(Date.now());
+      rememberAlert(target === "deadline" && typeof tag === "string" && tag !== "daymark-deadline" ? tag : "");
       navigate(target);
     }
     function worker(event: MessageEvent) {
-      if (event.data?.type === "daymark-reminder") route(event.data.target);
+      if (event.data?.type === "daymark-reminder") route(event.data.target,event.data.tag);
     }
-    function local(event: Event) { route((event as CustomEvent).detail); }
+    function local(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      route(detail?.target,detail?.tag);
+    }
     navigator.serviceWorker?.addEventListener("message", worker);
     window.addEventListener("daymark-reminder", local);
     if (["#check-in","#deadline","#reminders"].includes(location.hash)) {
@@ -441,6 +448,15 @@ function App() {
               )}
               {slot && data.answered === slot && <p role="status">Check-in saved on this device</p>}
               <section id="deadline-card" tabIndex={-1}>
+                {alertTag && <div id="alerted-deadline">
+                  <b>Deadline reminder</b>
+                  {alerted ? <button className="entry" onClick={()=>open(alerted)}>
+                    <span>{alerted.title}</span>
+                    <small className="due">{stamp(alerted.dueAt!)}</small>
+                  </button> : <p role="status">This deadline changed or is no longer open.</p>}
+                  <button onClick={()=>rememberAlert("")}>Close reminder</button>
+                </div>}
+                {(!alerted || alerted.id !== deadline?.id) && <>
                 <b className="due">
                   <Flag size={16} />
                   Next deadline
@@ -456,6 +472,7 @@ function App() {
                 ) : (
                   <p>No upcoming deadlines</p>
                 )}
+                </>}
                 {overdue.length > 0 && (
                   <details>
                     <summary className="due">
