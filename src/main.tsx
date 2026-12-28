@@ -1,0 +1,476 @@
+/// <reference types="vite/client" />
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  CalendarDays,
+  Sun,
+  ListChecks,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Play,
+  X,
+  Flag,
+  LockKeyhole,
+} from "lucide-react";
+import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
+import { save, todayPlan, type Entry } from "./plan.ts";
+import "./style.css";
+
+type Data = { rows: Entry[]; timer: null | { id: string; end: number } };
+const key = "daymark.local.1";
+function read(): Data {
+  const raw = localStorage.getItem(key);
+  return raw ? JSON.parse(raw) : { rows: [], timer: null };
+}
+function display(
+  day: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
+) {
+  return new Date(day + "T12:00Z").toLocaleDateString("en-GB", {
+    ...options,
+    timeZone: "UTC",
+  });
+}
+function local(value: string | null) {
+  return value ? dayKey(value) + "T" + timeKey(value) : "";
+}
+function stamp(value: string) {
+  return display(dayKey(value)) + " · " + timeKey(value);
+}
+function blank(event = false, plannedAt: string | null = null): Entry {
+  return {
+    id: crypto.randomUUID(),
+    title: "",
+    nextStep: null,
+    revision: 0,
+    plannedAt,
+    dueAt: null,
+    done: false,
+    moves: 0,
+    event,
+  };
+}
+function App() {
+  const [data, set] = useState(read),
+    [now, tick] = useState(Date.now);
+  const [page, go] = useState("Today"),
+    [selected, select] = useState("");
+  const [edit, open] = useState<Entry | null>(null),
+    [error, warn] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { rows, timer } = data;
+  const today = dayKey(new Date(now).toISOString()),
+    day = selected || today;
+  const { picks, deadline } = todayPlan(rows, today);
+  const active = rows.find((t) => t.id === timer?.id);
+  const main = active || picks[0];
+  const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
+  const countdown =
+    String(Math.floor(left / 60)).padStart(2, "0") +
+    ":" +
+    String(left % 60).padStart(2, "0");
+  useEffect(() => {
+    const refresh = () => {
+      set(read());
+      tick(Date.now());
+    };
+    const i = setInterval(() => tick(Date.now()), timer ? 1000 : 15000);
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(i);
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [timer]);
+  useEffect(() => {
+    warn("");
+    if (edit) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [edit]);
+  useEffect(() => {
+    document.title = timer
+      ? (left ? countdown : "Time up") + " · Daymark"
+      : "Daymark";
+  }, [timer, left]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (!edit && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
+        e.preventDefault();
+        open(blank());
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [edit]);
+  async function change(fn: (d: Data) => Data) {
+    try {
+      await navigator.locks.request(key, () => {
+        const current = read();
+        const result = fn(current);
+        localStorage.setItem(key, JSON.stringify(result));
+        set(result);
+        warn("");
+        open(null);
+        tick(Date.now());
+      });
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Could not save on this device.");
+    }
+  }
+  function update(item: Entry) {
+    change((d) => ({
+      rows: save(d.rows, item),
+      timer: item.done && d.timer?.id === item.id ? null : d.timer,
+    }));
+  }
+  function focus(minutes: number) {
+    change((d) => {
+      if (
+        JSON.stringify(timer) !== JSON.stringify(d.timer) ||
+        !d.rows.some((t) => t.id === main?.id && !t.done)
+      )
+        throw Error("Refresh to see the current session.");
+      return {
+        ...d,
+        timer: minutes
+          ? { id: main!.id, end: Date.now() + minutes * 60000 }
+          : null,
+      };
+    });
+  }
+  function check(t: Entry) {
+    return (
+      <button
+        className="check"
+        aria-label={(t.done ? "Reopen " : "Complete ") + t.title}
+        onClick={() => update({ ...t, done: !t.done })}
+      >
+        {t.done && <Check size={17} />}
+      </button>
+    );
+  }
+  function row(t: Entry) {
+    return (
+      <article key={t.id} className={t.done ? "done" : ""}>
+        {check(t)}
+        <button className="entry" onClick={() => open(t)}>
+          {t.title}
+          {t.nextStep && <small>{t.nextStep}</small>}
+          {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
+          {t.dueAt && <small className="due">Due {stamp(t.dueAt)}</small>}
+        </button>
+      </article>
+    );
+  }
+  const tabs = [
+    ["Today", Sun],
+    ["Tasks", ListChecks],
+    ["Calendar", CalendarDays],
+  ] as const;
+  return (
+    <>
+      <header>
+        <strong>
+          <img src="/mark.svg" width="32" alt="" />
+          Daymark
+        </strong>
+        <nav>
+          {tabs.map(([name, Icon]) => (
+            <button
+              key={name}
+              aria-current={page === name ? "page" : undefined}
+              onClick={() => go(name)}
+            >
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <button
+          className="primary"
+          onClick={() =>
+            open(blank(false, page === "Calendar" ? toUtc(day, "09:00") : null))
+          }
+        >
+          <Plus size={19} />
+          Add task
+        </button>
+      </header>
+      <main>
+        <div className="bar">
+          <div>
+            <small>
+              {display(today, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}{" "}
+              · Tallinn
+            </small>
+            <h1>{page}</h1>
+          </div>
+          {timer && page !== "Today" && (
+            <button onClick={() => go("Today")}>
+              {left ? countdown : "Time up"}
+            </button>
+          )}
+        </div>
+        {!edit && error && <p role="alert">{error}</p>}
+        {page === "Today" && (
+          <div className="grid">
+            <div>
+              <section className="hero">
+                <b>{timer ? "Focus session" : "Main task"}</b>
+                {main ? (
+                  <>
+                    <div className="title">
+                      {check(main)}
+                      <button className="entry" onClick={() => open(main)}>
+                        {main.title}
+                      </button>
+                    </div>
+                    <p>
+                      {main.nextStep ||
+                        (main.moves >= 2
+                          ? "What could you do in two minutes?"
+                          : "")}
+                    </p>
+                    {main.plannedAt && (
+                      <small>Planned {stamp(main.plannedAt)}</small>
+                    )}
+                    <div className="actions">
+                      {timer ? (
+                        <>
+                          <strong role="timer">
+                            {left ? countdown : "Time up"}
+                          </strong>
+                          <button onClick={() => focus(0)}>
+                            {left ? "Stop" : "Dismiss"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="primary" onClick={() => focus(5)}>
+                            <Play size={16} />
+                            Start 5 min
+                          </button>
+                          <button onClick={() => focus(25)}>
+                            Focus 25 min
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2>What’s worth starting today?</h2>
+                    <button className="primary" onClick={() => open(blank())}>
+                      <Plus size={18} />
+                      Add a task
+                    </button>
+                  </>
+                )}
+              </section>
+              <div className="bar">
+                <h3>Up next</h3>
+                <button onClick={() => go("Tasks")}>
+                  All tasks <ChevronRight size={16} />
+                </button>
+              </div>
+              {picks
+                .filter((t) => t !== main)
+                .slice(0, 2)
+                .map(row)}
+              {picks.length < 2 && <small>Room for another task</small>}
+            </div>
+            <aside>
+              <section>
+                <b className="due">
+                  <Flag size={16} />
+                  Next deadline
+                </b>
+                {deadline ? (
+                  <button className="entry" onClick={() => open(deadline)}>
+                    {deadline.title}
+                    <small className="due">
+                      {Date.parse(deadline.dueAt!) < now ? "Overdue · " : ""}
+                      {stamp(deadline.dueAt!)}
+                    </small>
+                  </button>
+                ) : (
+                  <p>No deadlines set</p>
+                )}
+              </section>
+              <section>
+                <b>Today’s events</b>
+                {rows
+                  .filter(
+                    (t) =>
+                      t.event && t.plannedAt && dayKey(t.plannedAt) === today,
+                  )
+                  .sort(order)
+                  .map(block)}
+                <button
+                  onClick={() => open(blank(true, toUtc(today, "12:00")))}
+                >
+                  <Plus size={16} />
+                  Add event
+                </button>
+              </section>
+            </aside>
+          </div>
+        )}
+        {page === "Tasks" && (
+          <>
+            <h3>Open</h3>
+            {rows.filter((t) => !t.event && !t.done).map(row)}
+            {!rows.some((t) => !t.event && !t.done) && <p>No open tasks</p>}
+            <h3>Completed</h3>
+            {rows.filter((t) => t.done).map(row)}
+          </>
+        )}
+        {page === "Calendar" && (
+          <>
+            <div className="bar">
+              <button
+                aria-label="Previous day"
+                onClick={() => select(addDays(day, -1))}
+              >
+                <ChevronLeft />
+              </button>
+              <button onClick={() => select("")}>
+                {display(day, { month: "long", year: "numeric" })} · Today
+              </button>
+              <button
+                aria-label="Next day"
+                onClick={() => select(addDays(day, 1))}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="week">
+              {weekDays(day).map((d) => (
+                <div key={d} className={day === d ? "selected" : ""}>
+                  <button onClick={() => select(d)}>
+                    {display(d, { weekday: "short", day: "numeric" })}
+                  </button>
+                  {rows
+                    .filter((t) => t.plannedAt && dayKey(t.plannedAt) === d)
+                    .sort(order)
+                    .map(block)}
+                </div>
+              ))}
+            </div>
+            <button onClick={() => open(blank(true, toUtc(day, "12:00")))}>
+              <Plus size={16} />
+              Fixed event · {display(day)}
+            </button>
+          </>
+        )}
+        <footer>Saved in this browser only · Europe/Tallinn</footer>
+      </main>
+      <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">
+        {edit && (
+          <form
+            key={edit.id}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              const field = (k: string) => String(form.get(k) ?? "").trim();
+              const instant = (k: string) =>
+                field(k)
+                  ? toUtc(field(k).slice(0, 10), field(k).slice(11, 16))
+                  : null;
+              try {
+                update({
+                  ...edit,
+                  title: field("title"),
+                  nextStep: field("step") || null,
+                  plannedAt: instant("plan"),
+                  dueAt: instant("due"),
+                });
+              } catch {
+                warn(
+                  "Choose a valid Tallinn time outside the skipped or repeated hour.",
+                );
+              }
+            }}
+          >
+            <div className="bar">
+              <h2>
+                {edit.revision ? "Edit" : "New"} {edit.event ? "event" : "task"}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => open(null)}
+              >
+                <X />
+              </button>
+            </div>
+            <label>
+              Title
+              <input
+                name="title"
+                autoFocus
+                defaultValue={edit.title}
+                required
+                maxLength={180}
+              />
+            </label>
+            {!edit.event && (
+              <label>
+                {edit.moves >= 2 ? "Try a smaller step" : "Next step"}
+                <input name="step" defaultValue={edit.nextStep ?? ""} />
+              </label>
+            )}
+            <label>
+              {edit.event ? "Fixed time" : "Planned start"} · Tallinn
+              <input
+                type="datetime-local"
+                required={edit.event}
+                name="plan"
+                defaultValue={local(edit.plannedAt)}
+              />
+            </label>
+            {!edit.event && (
+              <label>
+                Deadline · Tallinn
+                <input
+                  type="datetime-local"
+                  name="due"
+                  defaultValue={local(edit.dueAt)}
+                />
+              </label>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <button className="primary">Save</button>
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+  function order(a: Entry, b: Entry) {
+    return a.plannedAt!.localeCompare(b.plannedAt!);
+  }
+  function block(t: Entry) {
+    return (
+      <button
+        key={t.id}
+        className={
+          "block " + (t.event ? "fixed " : "") + (t.done ? "done" : "")
+        }
+        onClick={() => open(t)}
+      >
+        <small>
+          {t.event ? <LockKeyhole size={13} /> : null} {timeKey(t.plannedAt!)}
+        </small>
+        {t.title}
+      </button>
+    );
+  }
+}
+createRoot(document.getElementById("root")!).render(<App />);
