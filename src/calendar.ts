@@ -66,5 +66,6 @@ export function toUtc(day: string, time: string): string {
   const [match] = matches;
   if (match === undefined) throw new RangeError('Local time is skipped by a clock change');
   if (matches.length > 1) throw new RangeError('Local time occurs twice because of a clock change');
+  if (new Date(match).getUTCFullYear() < 1) throw new RangeError("UTC year outside supported range");
   return new Date(match).toISOString();
 }

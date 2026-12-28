@@ -63,7 +63,8 @@ function App() {
   const { rows, timer } = data;
   const today = dayKey(new Date(now).toISOString()),
     day = selected || today;
-  const { picks, deadline } = todayPlan(rows, today);
+  const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
+  const { picks, deadline, overdue } = todayPlan(rows, today, now);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
   const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
@@ -146,7 +147,26 @@ function App() {
       <button
         className="check"
         aria-label={(t.done ? "Reopen " : "Complete ") + t.title}
-        onClick={() => update({ ...t, done: !t.done })}
+        key={t.id}
+        onKeyDown={(e) => {
+          if (e.repeat && (e.key === "Enter" || e.key === " "))
+            e.preventDefault();
+        }}
+        onClick={(event) => {
+          // A different task can slide under the pointer after completion.
+          const time = performance.now();
+          const prev = lastCheck.current;
+          const { clientX: x, clientY: y } = event;
+          if (
+            event.detail > 0 &&
+            prev.id !== t.id &&
+            time - prev.time < 450 &&
+            Math.hypot(x - prev.x, y - prev.y) < 22
+          )
+            return;
+          lastCheck.current = { time, x, y, id: t.id };
+          update({ ...t, done: !t.done });
+        }}
       >
         {t.done && <Check size={17} />}
       </button>
@@ -301,7 +321,15 @@ function App() {
                     </small>
                   </button>
                 ) : (
-                  <p>No deadlines set</p>
+                  <p>No upcoming deadlines</p>
+                )}
+                {overdue.length > 0 && (
+                  <details>
+                    <summary className="due">
+                      Overdue ({overdue.length})
+                    </summary>
+                    {overdue.map(row)}
+                  </details>
                 )}
               </section>
               <section>

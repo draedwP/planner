@@ -66,3 +66,7 @@ test('invalid days, times, instants and day counts are rejected', () => {
   for (const delta of [0.5, NaN, Infinity]) assert.throws(() => addDays('2027-01-12', delta), RangeError);
   assert.throws(() => addDays('9999-12-31', 1), RangeError);
 });
+
+test('reject a local time that would store year zero',()=>{
+ assert.throws(()=>toUtc('0001-01-01','00:00'), RangeError)
+})

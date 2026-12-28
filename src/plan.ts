@@ -2,16 +2,18 @@ import { dayKey } from "./calendar.ts";
 import type { Task } from "./check-in.ts";
 
 export type Entry = Task & { event: boolean; moves: number };
-export function todayPlan(rows: Entry[], day: string) {
+export function todayPlan(rows: Entry[], day: string, now: number) {
   const tasks = rows.filter((t) => !t.done && !t.event);
-  const deadline = tasks
+  const dated = tasks
     .filter((t) => t.dueAt)
-    .sort((a, b) => a.dueAt!.localeCompare(b.dueAt!))[0];
+    .sort((a, b) => a.dueAt!.localeCompare(b.dueAt!));
+  const deadline = dated.find((t) => Date.parse(t.dueAt!) >= now);
+  const overdue = dated.filter((t) => Date.parse(t.dueAt!) < now);
   const picks = tasks
     .filter((t) => !t.plannedAt || dayKey(t.plannedAt) <= day)
     .sort((a, b) => (a.plannedAt ?? "~").localeCompare(b.plannedAt ?? "~"))
     .slice(0, 3);
-  return { deadline, picks };
+  return { deadline, overdue, picks };
 }
 export function save(rows: Entry[], input: Entry) {
   const old = rows.find((t) => t.id === input.id);

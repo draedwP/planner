@@ -14,11 +14,12 @@ const task = {
 };
 test("Tallinn midnight, fixed events and future deadlines", () => {
   const rows = [task, { ...task, id: "b", event: true }];
-  assert.deepEqual(todayPlan(rows, "2026-12-28"), {
+  assert.deepEqual(todayPlan(rows, "2026-12-28", 0), {
     deadline: task,
+    overdue: [],
     picks: [],
   });
-  assert.deepEqual(todayPlan(rows, "2026-12-29").picks, [task]);
+  assert.deepEqual(todayPlan(rows, "2026-12-29", 0).picks, [task]);
 });
 test("repeat postponement and stale edits", () => {
   const first = save([], task);
@@ -31,4 +32,12 @@ test("repeat postponement and stale edits", () => {
   assert.equal(result.moves, 2);
   assert.equal(result.dueAt, task.dueAt);
   assert.equal(result.done, false);
+});
+test("an overdue task cannot hide the next deadline", () => {
+  const later = { ...task, id: "next", dueAt: "2026-12-30T14:00:00Z" };
+  assert.equal(
+    todayPlan([task, later], "2026-12-30", Date.parse("2026-12-30T13:00:00Z"))
+      .deadline,
+    later,
+  );
 });
