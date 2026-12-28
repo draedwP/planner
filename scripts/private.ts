@@ -1,3 +1,4 @@
+import { currentQuestion, schedule } from "./question.ts";
 import { delivery } from "./push.ts";
 import * as webpush from "web-push";
 import { createServer } from "node:http";
@@ -10,6 +11,10 @@ import { checked } from "../src/sync.ts";
 
 const key = process.env.DAYMARK_KEY;
 if (!key || !/^[a-f0-9]{64}$/.test(key)) throw Error("Set DAYMARK_KEY to 32 random bytes in lowercase hex.");
+const questionKey = process.env.DAYMARK_QUESTION_KEY;
+if (questionKey && (questionKey === key || !/^[a-f0-9]{64}$/.test(questionKey)))
+  throw Error("Use a separate 32-byte random question key in lowercase hex.");
+const times = schedule(process.env.DAYMARK_MORNING, process.env.DAYMARK_EVENING);
 process.umask(0o077);
 const db = new DatabaseSync(process.env.DAYMARK_DB || "daymark.sqlite");
 db.exec("CREATE TABLE IF NOT EXISTS planner (id INTEGER PRIMARY KEY, version INTEGER, rows TEXT); INSERT OR IGNORE INTO planner VALUES(1,0,'[]')");
@@ -36,6 +41,27 @@ createServer(async (req,res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   try {
+    if (questionKey && req.url === "/api/question") {
+      const reading = req.method === "GET";
+      const required = reading ? Buffer.from("Bearer " + questionKey) : expected;
+      const supplied = Buffer.from(req.headers.authorization || "");
+      if (supplied.length !== required.length || !timingSafeEqual(supplied,required)) return fail(401);
+      if (!reading && req.method !== "POST") return fail(405);
+      const parts = [];
+      if (!reading) {
+        let bytes = 0;
+        for await (const chunk of req) {
+          bytes += chunk.length;
+          if (bytes > 8192) return fail(413);
+          parts.push(chunk);
+        }
+      }
+      const card = currentQuestion(checked(JSON.parse(String(read.get()!.rows))),new Date(),key,times);
+      if (!card) return fail(reading ? 204 : 409);
+      res.setHeader("Content-Type","application/json");
+      res.end(JSON.stringify(reading ? {prompt:card.prompt} : card.preview(Buffer.concat(parts).toString())));
+      return;
+    }
     const checkIn = req.url === "/api/check-in";
     const device = req.url === "/api/push";
     if (!device && !checkIn && req.url !== "/api/tasks") {

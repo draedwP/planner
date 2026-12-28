@@ -1,0 +1,25 @@
+import { createHmac } from "node:crypto";
+import { period } from "../src/daily.ts";
+import { todayPlan, type Entry } from "../src/plan.ts";
+import { question, proposal } from "../src/handoff.ts";
+
+export function schedule(morning = "08:30", evening = "20:30") {
+  const valid = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  if (!valid.test(morning) || !valid.test(evening) || morning >= evening)
+    throw Error("Set morning and evening to ordered Tallinn HH:mm times.");
+  return {morning, evening};
+}
+
+export function currentQuestion(rows: Entry[], now: Date, secret: string, times: ReturnType<typeof schedule>) {
+  const slot = period(now.toISOString(), times.morning, times.evening);
+  if (!slot) return null;
+  const [task] = todayPlan(rows, slot.slice(0,10), now.getTime()).picks;
+  if (!task) return null;
+  const token = createHmac("sha256", secret)
+    .update(JSON.stringify(["daymark-question-v1",slot,task.id,task.revision]))
+    .digest("hex").slice(0,32);
+  return {
+    prompt: question(slot, token),
+    preview: (reply: string) => proposal(reply, token, task),
+  };
+}

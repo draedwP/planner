@@ -21,3 +21,11 @@ One developer makes a small pull request. The other reviews it against [the prod
 - **Owner:** inspect the findings and test results. Merge the reviewed fixes, then the feature when ready. Live access and automated reviews are configured separately.
 
 No AI API keys, auto-merge, deployment jobs or scheduled agent calls are used by this starter. The pull request test uses a standard GitHub Actions runner and counts toward the account's Actions allowance.
+
+### Optional private question bridge
+
+Set DAYMARK_QUESTION_KEY on the private server to an independent random 32-byte lowercase hex secret. Leave it unset to disable the route. DAYMARK_MORNING and DAYMARK_EVENING default to 08:30 and 20:30 Tallinn time. Match them manually to the device settings.
+
+A trusted local scheduler can GET /api/question with the question bearer key. It receives 204 before morning or without an eligible task, otherwise JSON containing only a generic prompt and opaque reply token. Polling reveals task availability. Deduplicate deliveries by Tallinn date and period. Only the prompt is intended for ChatGPT. Keep both keys out of chat.
+
+An owner client can POST the plain reply to /api/question with the owner bearer key for a read-only change preview. Show the matching task and proposed change locally. Only after explicit confirmation POST that JSON to /api/check-in with the owner key and verify the returned task. Discard stale previews. The bridge does not schedule messages, connect ChatGPT, or share device check-in history. Test with node scripts/question-test.mjs after building.
