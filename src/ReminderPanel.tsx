@@ -5,6 +5,7 @@ import { useReminders } from "./reminders/useReminders.ts";
 import type { Entry } from "./plan.ts";
 
 type Props = {
+  readAnswered: () => string | undefined;
   readRows: () => readonly Entry[];
   data: { answered?: string; morning?: string; evening?: string };
   slot: string | null;
@@ -12,8 +13,8 @@ type Props = {
   visible: boolean;
 };
 
-export function ReminderPanel({ readRows, data, slot, now, visible }: Props) {
-  const agent = useReminders(readRows, data);
+export function ReminderPanel({ readRows, readAnswered, data, slot, now, visible }: Props) {
+  const agent = useReminders(readRows, data, readAnswered);
   const [error, warn] = useState(false);
   function run(action: Promise<unknown>) {
     warn(false);

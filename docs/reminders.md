@@ -80,6 +80,9 @@ Existing subscriptions remain deadline-only until you opt in.
 The displayed times come from DAYMARK_MORNING and DAYMARK_EVENING on the
 server (08:30 and 20:30 Tallinn time by default). A generic reminder can be
 sent during the next five minutes if a synced task is eligible and the server
-has no confirmed answer for that period. Local answers and open-tab alerts
-are independent, so both notification types can appear. This opens Daymark
+has no confirmed answer for that period. Open tabs skip locally answered check-ins
+and periods without a main task. Local and push notifications share a tag
+for each Tallinn date and period so supporting browsers can replace a
+visible duplicate. A dismissed notification may still reappear if the
+other channel arrives later. Snoozes use separate tags. This opens Daymark
 and does not automatically start a ChatGPT conversation.

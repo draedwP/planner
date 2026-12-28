@@ -132,3 +132,22 @@ test("subscribers hear about real changes only, and snapshots are stable between
   assert.equal(calls, 3);
   leave();
 });
+
+test("daily alerts skip empty and already answered periods and share the push tag", async()=>{
+  for (const mode of ["empty","answered","open"]) {
+    const {world,options,sent} = setup();
+    world.now = Date.parse("2027-01-12T06:29:00Z");
+    world.rows = mode==="empty" ? [] : [{...row,dueAt:null}];
+    const slot = "2027-01-12 Morning";
+    let answered = mode==="answered" ? slot : undefined;
+    const app = createReminders({...options,readAnswered:()=>answered});
+    await app.refresh();
+    world.now += MINUTE;
+    await app.refresh();
+    assert.deepEqual(sent.map(m=>m.tag), mode==="open" ? ["check-in:"+slot] : []);
+    assert.equal(app.getSnapshot().active.length,mode==="open"?1:0);
+    answered=slot;
+    await app.refresh();
+    assert.equal(app.getSnapshot().active.length,0);
+  }
+});

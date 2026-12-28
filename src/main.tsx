@@ -327,7 +327,7 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
-        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows}/>
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>read().answered}/>
         {page === "Today" && (
           <div className="grid">
             <div>

@@ -34,5 +34,33 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         print(width,"snooze, reload, wake, dismiss passed")
         page.close()
+        page = browser.new_page(viewport={"width":width,"height":844})
+        page.set_default_timeout(4000)
+        page.clock.install(time="2027-01-02T06:29:00Z")
+        page.add_init_script("""
+          window.tags = [];
+          window.Notification = class {
+            static permission = 'granted';
+            constructor(title, options) { window.tags.push(options.tag); }
+          };
+          ServiceWorkerRegistration.prototype.showNotification = async (_, options) => {
+            window.tags.push(options.tag);
+          };
+        """)
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.wait_for_function("localStorage.getItem('daymark.reminders.1') !== null")
+        page.clock.fast_forward(61000)
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        click("Add task")
+        page.locator("[name=title]").fill("Review fixture")
+        click("Save")
+        page.locator("dialog").wait_for(state="hidden")
+        assert page.evaluate("window.tags") == []
+        page.clock.fast_forward(12*60*60*1000)
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        page.wait_for_function("window.tags.length > 0")
+        assert page.evaluate("window.tags") == ["check-in:2027-01-02 Evening"]
+        print(width, "empty morning silent, eligible evening sent once with shared tag")
+        page.close()
     browser.close()
     server.shutdown()
