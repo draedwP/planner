@@ -19,7 +19,8 @@ import { repeat } from "./repeat.ts";
 import { todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
-type Data = { rows: Entry[]; timer: null | { id: string; end: number } };
+import { parseCalendar, type Snapshot } from "./import.ts";
+type Data = { snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -61,7 +62,17 @@ function App() {
   const [edit, open] = useState<Entry | null>(null),
     [error, warn] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const { rows, timer } = data;
+  const { rows, timer, snapshot } = data;
+  const calendar = snapshot ? rows.concat(snapshot.events) : rows;
+  const [preview, stage] = useState<Snapshot | null>(null);
+  function replaceSnapshot(next?: Snapshot) {
+    change((current) => {
+      if (current.snapshot?.version !== snapshot?.version)
+        throw Error("The calendar changed. Check the latest snapshot first.");
+      return { ...current, snapshot: next };
+    });
+    stage(null);
+  }
   const today = dayKey(new Date(now).toISOString()),
     day = selected || today;
   const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
@@ -124,6 +135,7 @@ function App() {
   }
   function update(item: Entry, interval = 0, count = 1) {
     change((d) => ({
+      ...d,
       rows: repeat(d.rows, item, interval, count),
       timer: item.done && d.timer?.id === item.id ? null : d.timer,
     }));
@@ -335,7 +347,7 @@ function App() {
               </section>
               <section>
                 <b>Today’s events</b>
-                {rows
+                {calendar
                   .filter(
                     (t) =>
                       t.event && t.plannedAt && dayKey(t.plannedAt) === today,
@@ -386,7 +398,7 @@ function App() {
                   <button onClick={() => select(d)}>
                     {display(d, { weekday: "short", day: "numeric" })}
                   </button>
-                  {rows
+                  {calendar
                     .filter((t) => t.plannedAt && dayKey(t.plannedAt) === d)
                     .sort(order)
                     .map(block)}
@@ -397,6 +409,37 @@ function App() {
               <Plus size={16} />
               Fixed event · {display(day)}
             </button>
+            <details>
+              <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
+              <p>Local snapshot of event starts only. Import again to refresh.
+                Recurring, all-day and unsupported times are skipped.</p>
+              <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
+                onChange={async e => {
+                  const input = e.currentTarget;
+                  const file = input.files?.[0];
+                  if (!file) return;
+                  input.value = "";
+                  input.disabled = true;
+                  stage(null);
+                  warn("");
+                  try {
+                    if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
+                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID() });
+                  } catch (error) {
+                    warn(error instanceof Error ? error.message : "Cannot read calendar.");
+                  } finally {
+                    input.disabled = false;
+                  }
+                }} />
+              {preview && <>
+                <p role="status">{preview.events.length} events · {preview.skipped} skipped.
+                  This replaces only imported events.</p>
+                <button onClick={() => replaceSnapshot(preview)}>Use snapshot</button>
+                <button onClick={() => stage(null)}>Cancel</button>
+              </>}
+              {snapshot && !preview &&
+                <button onClick={() => replaceSnapshot()}>Clear imported events</button>}
+            </details>
           </>
         )}
         <footer>Saved in this browser only · Europe/Tallinn</footer>
@@ -501,6 +544,11 @@ function App() {
     return a.plannedAt!.localeCompare(b.plannedAt!);
   }
   function block(t: Entry) {
+    if (t.id.startsWith("import:")) return (
+      <div className="block fixed" key={t.id}>
+        <small>{timeKey(t.plannedAt!)} · Read only</small>{t.title}
+      </div>
+    );
     return (
       <button
         key={t.id}
