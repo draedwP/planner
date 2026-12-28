@@ -20,7 +20,8 @@ import { todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { parseCalendar, type Snapshot } from "./import.ts";
-type Data = { snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+import { exchange } from "./sync.ts";
+type Data = { synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -61,6 +62,24 @@ function App() {
     [selected, select] = useState("");
   const [edit, open] = useState<Entry | null>(null),
     [error, warn] = useState("");
+  const [syncStatus, report] = useState("");
+  const [busy, pending] = useState(false);
+  async function sync(token: string) {
+    pending(true);
+    try {
+      await navigator.locks.request(key, async () => {
+        const d = read();
+        const rows = await exchange(token, d.synced ?? [], d.rows);
+        const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
+        const next = { ...d, rows, timer, synced: rows };
+        localStorage.setItem(key, JSON.stringify(next));
+        set(next);
+        report("Verified " + rows.length + " items at " + timeKey(new Date().toISOString()));
+      });
+    } catch (e) {
+      report(e instanceof Error ? e.message : "Sync failed. Local data kept.");
+    } finally { pending(false); }
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const { rows, timer, snapshot } = data;
   const calendar = snapshot ? rows.concat(snapshot.events) : rows;
@@ -125,6 +144,7 @@ function App() {
         const result = fn(current);
         localStorage.setItem(key, JSON.stringify(result));
         set(result);
+        report("");
         warn("");
         open(null);
         tick(Date.now());
@@ -442,7 +462,25 @@ function App() {
             </details>
           </>
         )}
-        <footer>Saved in this browser only · Europe/Tallinn</footer>
+        <footer>
+          <details>
+            <summary>Private sync · Europe/Tallinn</summary>
+            <p>Sync tasks and manual events with your private Daymark server.
+              Imported calendars and timers stay on this device. Conflicting edits appear as separate tasks.</p>
+            <form onSubmit={e => {
+              e.preventDefault();
+              const input = e.currentTarget.elements.namedItem("access") as HTMLInputElement;
+              void sync(input.value);
+            }}>
+              <label>Server access key
+                <input type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
+              </label>
+              <button disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
+            </form>
+            <p role="status">{syncStatus}</p>
+          </details>
+          <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>
+        </footer>
       </main>
       <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">
         {edit && (
