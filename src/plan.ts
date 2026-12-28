@@ -11,7 +11,10 @@ export function todayPlan(rows: Entry[], day: string, now: number) {
   const overdue = dated.filter((t) => Date.parse(t.dueAt!) < now);
   const picks = tasks
     .filter((t) => !t.plannedAt || dayKey(t.plannedAt) <= day)
-    .sort((a, b) => (a.plannedAt ?? "~").localeCompare(b.plannedAt ?? "~"))
+    .sort((a, b) => {
+      if (a.plannedAt && b.plannedAt) return Date.parse(a.plannedAt) - Date.parse(b.plannedAt);
+      return Number(!a.plannedAt) - Number(!b.plannedAt); // Unplanned tasks come last.
+    })
     .slice(0, 3);
   return { deadline, overdue, picks };
 }
