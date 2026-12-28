@@ -66,7 +66,13 @@ function App() {
     [error, warn] = useState("");
   const [syncStatus, report] = useState("");
   const [busy, pending] = useState(false);
-  async function sync(token: string) {
+  const [automatic, enable] = useState(false);
+  const access = useRef<HTMLInputElement>(null);
+  const running = useRef(false);
+  const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
+  async function sync(token: string, start = false) {
+    if (running.current) return;
+    running.current = true;
     pending(true);
     try {
       await navigator.locks.request(key, async () => {
@@ -74,14 +80,41 @@ function App() {
         const rows = await exchange(token, d.synced ?? [], d.rows);
         const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
         const next = { ...d, rows, timer, synced: rows };
-        localStorage.setItem(key, JSON.stringify(next));
+        if (JSON.stringify(next) !== JSON.stringify(d))
+          localStorage.setItem(key, JSON.stringify(next));
+        if (start) enable(true);
         set(next);
         report("Verified " + rows.length + " items at " + timeKey(new Date().toISOString()));
       });
     } catch (e) {
+      if (e instanceof Error && e.name === "SyncPaused") enable(false);
       report(e instanceof Error ? e.message : "Sync failed. Local data kept.");
-    } finally { pending(false); }
+    } finally { running.current = false; pending(false); }
   }
+  useEffect(() => {
+    if (!automatic) return;
+    function refresh() {
+      if (document.hidden || !navigator.onLine || !access.current?.value) return;
+      void sync(access.current.value);
+    }
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [automatic]);
+  useEffect(() => {
+    if (!automatic || !dirty || !navigator.onLine) return;
+    const timeout = window.setTimeout(() => {
+      if (access.current?.value && navigator.onLine) void sync(access.current.value);
+    }, 750);
+    return () => clearTimeout(timeout);
+  }, [automatic, dirty, data.rows]);
   const dialog = useRef<HTMLDialogElement>(null);
   const { rows, timer, snapshot } = data;
   const calendar = snapshot ? rows.concat(snapshot.events) : rows;
@@ -505,16 +538,25 @@ function App() {
             <form onSubmit={e => {
               e.preventDefault();
               const input = e.currentTarget.elements.namedItem("access") as HTMLInputElement;
-              void sync(input.value);
+              const submitter = (e.nativeEvent as SubmitEvent).submitter;
+              void sync(input.value, submitter?.id === "start-sync");
             }}>
               <label>Server access key
-                <input type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
+                <input ref={access} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
               </label>
               <button disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
+              {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this session</button>}
             </form>
+            {automatic && <button disabled={busy} onClick={()=>{
+              enable(false);
+              if (access.current) access.current.value = "";
+              report("Auto-sync stopped. Access key cleared.");
+            }}>Stop auto-sync</button>}
+            <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
             <p role="status">{syncStatus}</p>
           </details>
-          <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>
+          {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
+          {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
         </footer>
       </main>
       <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">

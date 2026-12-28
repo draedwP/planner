@@ -57,6 +57,36 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         sync(a,4)
         assert "Proofread" in a.locator("body").inner_text()
         print("Two-device sync, authorization, stale writes and offline conflicts passed")
+        for p in (a,b):
+            p.get_by_text("Auto-sync this session",exact=True).click()
+            p.get_by_text("Stop auto-sync",exact=True).wait_for()
+            assert p.evaluate("!JSON.stringify(localStorage).includes(document.querySelector('[name=access]').value)")
+        def add(p, title):
+            p.get_by_text("Add task", exact=True).click()
+            p.locator("[name=title]").fill(title)
+            p.get_by_text("Save",exact=True).click()
+        with a.expect_response(lambda r:r.url==api and r.request.method=="PUT"):
+            add(a,"Auto synthetic")
+        b.bring_to_front()
+        b.evaluate("window.dispatchEvent(new Event('focus'))")
+        b.get_by_role("button", name="Complete Auto synthetic", exact=True).wait_for()
+        b.context.set_offline(True)
+        add(b, "Queued offline")
+        b.get_by_text("Auto-sync on · Local changes pending",exact=True).wait_for()
+        with b.expect_response(lambda r:r.url==api and r.request.method=="PUT"):
+            b.context.set_offline(False)
+        b.get_by_text("Stop auto-sync",exact=True).click()
+        assert b.locator("[name=access]").input_value()==""
+        assert any(t["title"]=="Queued offline" for t in a.request.get(api,headers=headers).json()["rows"])
+        b.locator("[name=access]").fill("0"*64)
+        with b.expect_response(lambda r:r.url==api and r.status==401):
+            b.get_by_text("Auto-sync this session",exact=True).click()
+        b.get_by_text("Sync unavailable.",exact=False).wait_for()
+        assert b.get_by_text("Stop auto-sync",exact=True).count()==0
+        a.reload()
+        a.get_by_text("Auto-sync this session",exact=True).wait_for(state="attached")
+        assert a.locator("[name=access]").input_value()==""
+        print("Session start, edit push, focus pull, reconnect, stop and reload passed")
         browser.close()
     finally:
         server.terminate()

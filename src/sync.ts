@@ -21,6 +21,12 @@ export function checked(value: unknown): Entry[] {
   return value;
 }
 
+function pause(message: string): never {
+  const error = Error(message);
+  error.name = "SyncPaused";
+  throw error;
+}
+
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // Never infer deletion from a missing row. Keep both versions on divergent edits.
@@ -28,7 +34,7 @@ export function reconcile(base: Entry[], local: Entry[], remote: Entry[]) {
   const prior = new Map(checked(base).map(t => [t.id, t]));
   const result = new Map(checked(remote).map(t => [t.id, t]));
   for (const id of prior.keys()) {
-    if (!result.has(id)) throw Error("Server history changed. Sync paused.");
+    if (!result.has(id)) pause("Server history changed. Sync paused.");
   }
   for (const row of checked(local)) {
     const other = result.get(row.id);
@@ -50,7 +56,7 @@ export async function exchange(token: string, base: Entry[], local: Entry[]) {
       signal: AbortSignal.timeout(6000),
     });
     if (response.status === 409) throw Error("Another device saved changes. Retry sync.");
-    if (!response.ok) throw Error("Sync unavailable. Check the server and access key.");
+    if (!response.ok) pause("Sync unavailable. Check the server and access key.");
     const { version, rows } = await response.json();
     if (!Number.isSafeInteger(version)) throw Error("Invalid sync response");
     return { version, rows: checked(rows) };
