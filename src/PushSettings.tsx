@@ -33,10 +33,24 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
       if (mode==="disable") {
         if (sub) {
           await request("DELETE",sub);
-          await sub.unsubscribe();
+          const removed = await sub.unsubscribe().catch(() => false);
+          if (!removed && await reg.pushManager.getSubscription()) {
+            report("Server alerts stopped. Retry to remove the browser subscription.");
+            return;
+          }
         }
+        prepare("");
         report("Server deadline alerts disabled here.");
       } else {
+        if (sub) {
+          const bytes = sub.options.applicationServerKey;
+          const current = bytes && btoa(String.fromCharCode(...new Uint8Array(bytes)))
+            .replaceAll("+","-").replaceAll("/","_").replace(/=+$/, "");
+          if (current !== key) {
+            prepare("");
+            throw Error("Server key changed. Disable deadline push, then set it up again.");
+          }
+        }
         const subscription = sub ?? await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
         await request("PUT",subscription);
         report("Registered for synced deadline alerts on this device.");
