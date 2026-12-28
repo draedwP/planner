@@ -58,6 +58,7 @@ function blank(event = false, plannedAt: string | null = null): Entry {
   };
 }
 import { coach } from "./coach/coach.ts";
+import { PushSettings } from "./PushSettings.tsx";
 import { DeadlineExport } from "./DeadlineExport.tsx";
 import { ReminderPanel } from "./ReminderPanel.tsx";
 function reminderRows() { return read().rows; }
@@ -575,6 +576,7 @@ function App() {
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
             <p role="status">{syncStatus}</p>
+            <PushSettings access={access}/>
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
           {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
