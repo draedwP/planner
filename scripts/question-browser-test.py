@@ -28,6 +28,9 @@ with sync_playwright() as pw:
                 page.get_by_text(label, exact=True).click()
             click("Add task")
             page.locator("[name=title]").fill("Practice")
+            click("Area and estimate")
+            page.locator("[name=area]").fill("Example area")
+            page.locator("[name=estimate]").fill("35")
             click("Save")
             click("Private sync · Europe/Tallinn")
             page.locator("[name=access]").fill(owner)
@@ -36,6 +39,7 @@ with sync_playwright() as pw:
             def get(path, key):
                 return page.request.get(url+"/api/"+path, headers={"Authorization":"Bearer "+key})
             prompt = get("question",reader).json()["prompt"]
+            assert "Example area" not in prompt and "Practice" not in prompt
             token = next(line.split()[0] for line in prompt.splitlines() if line.endswith(" DONE"))
             click("Reply to a server check-in")
             field = page.get_by_label("Server check-in reply")
@@ -67,6 +71,7 @@ with sync_playwright() as pw:
             other.get_by_text("Verified 1 items").wait_for()
             other.get_by_text("Check-in confirmed on the server",exact=True).wait_for()
             assert other.locator("#daily-card").count()==0
+            other.locator(".hero").get_by_text("Example area · 35 min").wait_for()
             other.reload()
             other.get_by_text("Check-in confirmed on the server",exact=True).wait_for()
             tomorrow = local_date.fromisoformat(date) + timedelta(days=1)

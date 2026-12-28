@@ -333,3 +333,5 @@ summary { cursor: pointer; padding: 10px 0; }
 .block.deadline { background: #422e23; color: #ffbf91; }
 .export-titles { display:flex; align-items:center; gap:10px; margin:14px 0; }
 .export-titles input { width:20px; min-height:20px; height:20px; margin:0; flex:none; }
+.task-fields { margin-bottom: 12px; }
+.task-details { overflow-wrap: anywhere; }

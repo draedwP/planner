@@ -1,6 +1,7 @@
 """Run after npm run build with Python Playwright and Chromium installed."""
 import os
 import secrets
+import socket
 import subprocess
 import tempfile
 import time
@@ -13,8 +14,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     server = subprocess.Popen(["node", "scripts/private.ts"], env=env)
     try:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-        time.sleep(0.3)
-        assert server.poll() is None
+        for _ in range(100):
+            assert server.poll() is None
+            try:
+                with socket.create_connection(("127.0.0.1",4197),timeout=.2):
+                    break
+            except OSError:
+                time.sleep(.1)
+        else:
+            raise TimeoutError("Private server did not start")
         a, b = [browser.new_page(viewport={"width":w,"height":844}) for w in (1280,390)]
         for p in (a,b):
             p.set_default_timeout(4000)

@@ -17,7 +17,7 @@ import {
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
 import { deadlineTarget } from "./reminders/target.ts";
-import { todayPlan, type Entry } from "./plan.ts";
+import { taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { parseCalendar, type Snapshot } from "./import.ts";
@@ -310,6 +310,7 @@ function App() {
         {check(t)}
         <button className="entry" onClick={() => open(t)}>
           {t.title}
+          {taskDetails(t) && <small>{taskDetails(t)}</small>}
           {t.nextStep && <small>{t.nextStep}</small>}
           {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
           {t.dueAt && <small className="due">Due {stamp(t.dueAt)}</small>}
@@ -390,6 +391,7 @@ function App() {
                         ? suggestions.main.step || suggestions.main.why
                         : main.nextStep}
                     </p>
+                    {taskDetails(main) && <small className="task-details">{taskDetails(main)}</small>}
                     {main.plannedAt && (
                       <small>Planned {stamp(main.plannedAt)}</small>
                     )}
@@ -664,6 +666,8 @@ function App() {
                   ...edit,
                   title: field("title"),
                   nextStep: field("step") || null,
+                  area: field("area") || undefined,
+                  estimateMinutes: field("estimate") ? Number(field("estimate")) : undefined,
                   plannedAt: instant("plan"),
                   dueAt: instant("due"),
                 }, Number(field("repeat")), Number(field("count")));
@@ -720,6 +724,18 @@ function App() {
                   defaultValue={local(edit.dueAt)}
                 />
               </label>
+            )}
+            {!edit.event && (
+              <details className="task-fields" open={!!(edit.area || edit.estimateMinutes)}>
+                <summary>Area and estimate</summary>
+                <label>Area
+                  <input name="area" maxLength={60} defaultValue={edit.area ?? ""} placeholder="Study, home, work…" />
+                </label>
+                <label>Estimate in minutes
+                  <input name="estimate" type="number" inputMode="numeric" min="1" step="1"
+                    defaultValue={edit.estimateMinutes ?? ""} />
+                </label>
+              </details>
             )}
             {!edit.event && !edit.revision && (
               <div className="repeat">

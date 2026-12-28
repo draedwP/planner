@@ -1,4 +1,4 @@
-import type { Entry } from "./plan.ts";
+import { validateDetails, type Entry } from "./plan.ts";
 import { dayKey } from "./calendar.ts";
 
 export function checked(value: unknown): Entry[] {
@@ -11,6 +11,7 @@ export function checked(value: unknown): Entry[] {
         (t.event && !t.plannedAt) || (t.nextStep !== null && typeof t.nextStep !== "string") ||
         !Number.isSafeInteger(t.revision) || t.revision < 1 ||
         !Number.isSafeInteger(t.moves) || t.moves < 0) throw Error("Invalid task");
+    validateDetails(t);
     ids.add(t.id);
     for (const time of [t.plannedAt, t.dueAt]) {
       if (time === null) continue;

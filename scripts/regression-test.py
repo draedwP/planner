@@ -59,6 +59,31 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert server.poll() is None
         morning = "2027-01-12T10:00:00Z"
 
+        for width in (390,1280):
+            with app([],width,now=morning) as page:
+                page.get_by_text("Add task",exact=True).click()
+                page.locator("[name=title]").fill("Example")
+                check("optional fields collapsed by default", not page.locator("[name=area]").is_visible())
+                page.get_by_text("Area and estimate",exact=True).click()
+                page.locator("[name=area]").fill("  Study  ")
+                page.locator("[name=estimate]").fill("0")
+                page.get_by_text("Save",exact=True).click()
+                check("reject zero estimate", not saved(page)["rows"])
+                page.locator("[name=estimate]").fill("35")
+                page.get_by_text("Save",exact=True).click()
+                page.locator(".hero").get_by_text("Study · 35 min").wait_for()
+                page.reload()
+                page.locator("nav button",has_text="Tasks").click()
+                page.get_by_text("Study · 35 min").click()
+                check("details survive reload",page.locator("[name=estimate]").input_value()=="35")
+                page.locator("[name=area]").fill("")
+                page.locator("[name=estimate]").fill("")
+                page.get_by_text("Save",exact=True).click()
+                page.locator("dialog").wait_for(state="hidden")
+                item = saved(page)["rows"][0]
+                check("clear both details", "area" not in item and "estimateMinutes" not in item)
+                check("no horizontal overflow",page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
         with app([task("a")], now=morning) as page:
             page.locator("aside select").select_option("progress")
             page.locator("aside input[name=value]").click()
