@@ -57,6 +57,8 @@ function blank(event = false, plannedAt: string | null = null): Entry {
     event,
   };
 }
+import { ReminderPanel } from "./ReminderPanel.tsx";
+function reminderRows() { return read().rows; }
 function App() {
   const [data, set] = useState(read),
     [now, tick] = useState(Date.now);
@@ -277,6 +279,7 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows}/>
         {page === "Today" && (
           <div className="grid">
             <div>
