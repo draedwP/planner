@@ -41,7 +41,9 @@ self.addEventListener("push", event => {
     if (typeof data?.tag === "string") tag = data.tag;
   } catch { /* Use generic copy even if a payload is missing. */ }
   event.waitUntil(self.registration.showNotification("Daymark", {
-    tag, body: "A deadline is approaching. Open Daymark to review it.",
+    tag, body: tag.startsWith("check-in:") ?
+      "Time for your daily check-in. Open Daymark to review your main task." :
+      "A deadline is approaching. Open Daymark to review it.",
     icon: "/icon-192.png",
   }));
 });

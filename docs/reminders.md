@@ -70,3 +70,16 @@ alerts while closed. Check the setup and enable alerts on that device. The
 server sends a generic message tag without the task title. Local browser
 notifications can still show titles. Disable push separately on each device
 before retiring it. Stopping automatic sync does not unregister push.
+
+### Morning and evening push
+
+After checking push setup, select **Include daily check-ins** before enabling
+deadline push. To keep only deadlines, clear the checkbox and enable again.
+Existing subscriptions remain deadline-only until you opt in.
+
+The displayed times come from DAYMARK_MORNING and DAYMARK_EVENING on the
+server (08:30 and 20:30 Tallinn time by default). A generic reminder can be
+sent during the next five minutes if a synced task is eligible and the server
+has no confirmed answer for that period. Local answers and open-tab alerts
+are independent, so both notification types can appear. This opens Daymark
+and does not automatically start a ChatGPT conversation.

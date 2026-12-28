@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Entry } from "../src/plan.ts";
-import { defaults, reminders } from "../src/reminders/schedule.ts";
+import { period } from "../src/daily.ts";
+import { coach } from "../src/coach/coach.ts";
+import { dailyInstant, defaults, reminders } from "../src/reminders/schedule.ts";
 
 type Device = { endpoint: string; keys: {auth:string; p256dh:string} };
 type Send = (device: Device, body:string, ttl:number) => Promise<unknown>;
@@ -17,17 +19,18 @@ function validate(device: Device) {
   return {endpoint:url.href, keys:{auth:device.keys.auth,p256dh:device.keys.p256dh}};
 }
 
-export function delivery(db:DatabaseSync, send:Send) {
+export function delivery(db:DatabaseSync, send:Send,
+  times = {morning:"08:30", evening:"20:30"}, answered = (_slot:string)=>false) {
   db.exec(`CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY, subscription TEXT, since INTEGER);
     CREATE TABLE IF NOT EXISTS delivered(endpoint TEXT, alarm TEXT, expires INTEGER, PRIMARY KEY(endpoint,alarm))`);
   const remove = db.prepare("DELETE FROM devices WHERE endpoint=?");
   const stillRegistered = db.prepare("SELECT 1 FROM devices WHERE endpoint=? AND subscription=? AND since=?");
   let running = false;
   return {
-    register(input:Device, now:number) {
+    register(input:Device & {checkIns?:boolean}, now:number) {
       const device = validate(input);
       db.prepare("INSERT INTO devices VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription")
-        .run(device.endpoint,JSON.stringify(device),now);
+        .run(device.endpoint,JSON.stringify({...device,checkIns:input.checkIns===true}),now);
     },
     remove(endpoint:string) {
       remove.run(endpoint);
@@ -40,11 +43,22 @@ export function delivery(db:DatabaseSync, send:Send) {
         db.prepare("DELETE FROM delivered WHERE expires<=?").run(now);
         const due = reminders(rows,defaults,[]).filter(r=>r.kind==="deadline" &&
           r.at<=now && now-r.at<300000 && r.target>now);
+        const slot = period(new Date(now).toISOString(), times.morning, times.evening);
+        if (slot) {
+          const kind = slot.endsWith("Morning") ? "morning" : "evening";
+          const at = dailyInstant(slot.slice(0,10),times[kind]);
+          if (at<=now && now-at<300000 && !answered(slot) && coach(rows,now).main) {
+            due.push({key:"check-in:"+slot, group:slot, kind, at, target:at+300000,
+              title:"", taskId:null});
+          }
+        }
         if (!due.length) return;
         const claim = db.prepare("INSERT OR IGNORE INTO delivered VALUES(?,?,?)");
         for (const record of db.prepare("SELECT * FROM devices").all()) {
-          const device = validate(JSON.parse(String(record.subscription)));
+          const subscription = JSON.parse(String(record.subscription));
+          const device = validate(subscription);
           for (const alarm of due) {
+            if (alarm.kind !== "deadline" && (!subscription.checkIns || answered(alarm.group))) continue;
             // A previous send can yield to device revocation or key rotation.
             if (!stillRegistered.get(device.endpoint,record.subscription,record.since)) break;
             if (alarm.at < Number(record.since) ||

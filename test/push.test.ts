@@ -66,3 +66,46 @@ test("revoking a device mid-batch stops subsequent alerts",async()=>{
   assert.equal(count,1);
   db.close();
 });
+
+test("daily opt-in follows Tallinn summer time and skips answered or empty slots",async()=>{
+  const db = new DatabaseSync(":memory:");
+  const messages:string[] = [];
+  const send = async (_:unknown, body:string) => messages.push(body);
+  const morning = Date.parse("2027-03-28T05:30:00Z");
+  const evening = morning+720*minute;
+  const open = {...task,dueAt:null};
+  const service = delivery(db,send);
+  service.register(device,morning-minute);
+  await service.tick([open],morning);
+  assert.equal(messages.length,0);
+  service.register({...device,checkIns:true},morning);
+  await service.tick([],morning);
+  await service.tick([{...open,done:true}],morning);
+  await delivery(db,send,undefined,()=>true).tick([open],morning);
+  assert.equal(messages.length,0);
+  await service.tick([open],morning);
+  await delivery(db,send).tick([open],morning+minute);
+  await service.tick([open],evening);
+  assert.deepEqual(messages.map(m=>JSON.parse(m).tag),
+    ["check-in:2027-03-28 Morning","check-in:2027-03-28 Evening"]);
+  db.close();
+});
+
+test("turning off check-ins keeps deadline alerts and honors a custom morning",async()=>{
+  const db = new DatabaseSync(":memory:");
+  const tags:string[] = [];
+  const service = delivery(db,async (_,body)=>tags.push(JSON.parse(body).tag),
+    {morning:"09:45",evening:"19:00"});
+  const morning = Date.parse("2027-03-28T06:45:00Z");
+  service.register({...device,checkIns:true},morning-120*minute);
+  await service.tick([task],morning-75*minute);
+  assert.equal(tags.length,0);
+  await service.tick([task],morning);
+  service.register({...device,checkIns:false},morning+minute);
+  await service.tick([task],due-15*minute);
+  await service.tick([task],Date.parse("2027-03-28T16:00:00Z"));
+  assert.equal(tags.length,2);
+  assert.equal(tags[0],"check-in:2027-03-28 Morning");
+  assert.match(tags[1],/deadline/);
+  db.close();
+});

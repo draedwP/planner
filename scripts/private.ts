@@ -31,12 +31,12 @@ const publicKey = process.env.DAYMARK_PUSH_PUBLIC;
 const privateKey = process.env.DAYMARK_PUSH_PRIVATE;
 const contact = process.env.DAYMARK_PUSH_CONTACT;
 const push = publicKey && privateKey && contact ? delivery(db, (device, body, TTL) =>
-  webpush.sendNotification(device, body, {TTL, timeout:8000})) : null;
+  webpush.sendNotification(device, body, {TTL, timeout:8000}),times,slot=>!!answered.get(slot)) : null;
 if (push) {
   webpush.setVapidDetails(contact!,publicKey!,privateKey!);
   setInterval(() => {
     void push.tick(checked(JSON.parse(String(read.get()!.rows))),Date.now())
-      .catch(() => console.warn("Deadline delivery unavailable"));
+      .catch(() => console.warn("Reminder delivery unavailable"));
   },30000).unref();
 }
 createServer(async (req,res) => {
@@ -106,7 +106,7 @@ createServer(async (req,res) => {
       if (!push) return fail(503);
       if (req.method === "GET") {
         res.setHeader("Content-Type","application/json");
-        res.end(JSON.stringify({publicKey}));
+        res.end(JSON.stringify({publicKey,times}));
         return;
       }
       if (!["PUT","DELETE"].includes(req.method || "")) return fail(405);

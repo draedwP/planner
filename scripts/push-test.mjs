@@ -21,7 +21,7 @@ try {
   }
   assert.equal((await fetch(url)).status,401);
   const config = await (await fetch(url,{headers})).json();
-  assert.deepEqual(config,{publicKey:keys.publicKey});
+  assert.deepEqual(config,{publicKey:keys.publicKey,times:{morning:"08:30",evening:"20:30"}});
   const body = JSON.stringify({endpoint:"https://web.push.apple.com/synthetic",
     keys:{auth:"x".repeat(22),p256dh:"y".repeat(87)}});
   for (const method of ["PUT","DELETE"]) {
