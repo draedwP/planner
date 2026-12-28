@@ -33,11 +33,12 @@ export function parseCalendar(text: string): Omit<Snapshot, "version"> {
   let unsupported = false;
   let header = "";
   for (const line of lines) {
-    const split = line.indexOf(":");
-    if (split < 0) continue;
-    const key = line.slice(0, split).toUpperCase();
+    // Quoted parameters, such as an ALTREP link, can contain colons.
+    const match = /^((?:"[^"]*"|[^":])+):(.*)$/.exec(line);
+    if (!match) continue;
+    const key = match[1].replaceAll('"', "").toUpperCase();
     const name = key.split(";")[0];
-    const value = line.slice(split + 1);
+    const value = match[2];
     if (key === "BEGIN") {
       stack.push(value.toUpperCase());
       if (stack.length === 1) {
