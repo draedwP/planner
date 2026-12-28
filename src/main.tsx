@@ -21,7 +21,9 @@ import "./style.css";
 
 import { parseCalendar, type Snapshot } from "./import.ts";
 import { exchange } from "./sync.ts";
-type Data = { synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+import { answer, period } from "./daily.ts";
+import { DailyCard } from "./DailyCard.tsx";
+type Data = { answered?: string; synced?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -96,6 +98,7 @@ function App() {
     day = selected || today;
   const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
   const { picks, deadline, overdue } = todayPlan(rows, today, now);
+  const slot = period(new Date(now).toISOString());
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
   const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
@@ -142,7 +145,9 @@ function App() {
       await navigator.locks.request(key, () => {
         const current = read();
         const result = fn(current);
-        localStorage.setItem(key, JSON.stringify(result));
+        const encoded = JSON.stringify(result);
+        localStorage.setItem(key, encoded);
+        if (localStorage.getItem(key) !== encoded) throw Error("Could not verify the saved change.");
         set(result);
         report("");
         warn("");
@@ -340,6 +345,18 @@ function App() {
               {picks.length < 2 && <small>Room for another task</small>}
             </div>
             <aside>
+              {main && slot && data.answered !== slot && (
+                <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
+                  submit={changeRequest => change(d => {
+                    if (d.answered === slot || period(new Date().toISOString()) !== slot)
+                      throw Error("This check-in has closed.");
+                    return {
+                      ...d, answered: slot, rows: answer(d.rows, changeRequest),
+                      timer: changeRequest.kind === "complete" && d.timer?.id === changeRequest.id ? null : d.timer,
+                    };
+                  })}/>
+              )}
+              {slot && data.answered === slot && <p role="status">Check-in saved on this device</p>}
               <section>
                 <b className="due">
                   <Flag size={16} />

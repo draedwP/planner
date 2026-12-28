@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         sync(b,1)
         assert b.request.put(api, headers=headers, data={"version":0,"rows":[]}).status == 409
         b.context.set_offline(True)
-        b.get_by_text("Practice", exact=True).click()
+        b.get_by_role("button", name="Practice", exact=True).click()
         b.locator("[name=step]").fill("Review")
         b.get_by_text("Save",exact=True).click()
         a.get_by_role("button", name="Complete Practice").click()
@@ -47,6 +47,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         sync(a,3)
         rows = a.request.get(api,headers=headers).json()["rows"]
         assert len(rows)==2 and rows[0]["done"] and rows[1]["nextStep"]=="Review"
+        endpoint = url+"/api/check-in"
+        change = {"id":rows[1]["id"], "expectedRevision":rows[1]["revision"],
+                  "kind":"progress", "nextStep":"Proofread"}
+        assert a.request.post(endpoint, data=change).status == 401
+        result = a.request.post(endpoint, headers=headers, data=change).json()
+        assert result["task"]["nextStep"]=="Proofread" and not result["task"]["done"]
+        assert a.request.post(endpoint, headers=headers, data=change).status == 409
+        sync(a,4)
+        assert "Proofread" in a.locator("body").inner_text()
         print("Two-device sync, authorization, stale writes and offline conflicts passed")
         browser.close()
     finally:

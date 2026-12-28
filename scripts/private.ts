@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
+import { answer } from "../src/daily.ts";
 import { checked } from "../src/sync.ts";
 
 const key = process.env.DAYMARK_KEY;
@@ -21,7 +22,8 @@ createServer(async (req,res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   try {
-    if (req.url !== "/api/tasks") {
+    const checkIn = req.url === "/api/check-in";
+    if (!checkIn && req.url !== "/api/tasks") {
       const file = req.url === "/" ? "index.html" : req.url!.slice(1);
       const type = types[extname(file) as keyof typeof types];
       if (!files.has(file) || !type || req.method !== "GET") return fail(404);
@@ -32,6 +34,30 @@ createServer(async (req,res) => {
     const token = Buffer.from(req.headers.authorization || "");
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) return fail(401);
     let result;
+    if (checkIn) {
+      if (req.method !== "POST") return fail(405);
+      const parts = [];
+      let bytes = 0;
+      for await (const chunk of req) {
+        bytes += chunk.length;
+        if (bytes > 8192) return fail(413);
+        parts.push(chunk);
+      }
+      const change = JSON.parse(Buffer.concat(parts).toString());
+      const current = read.get()!;
+      const rows = checked(JSON.parse(String(current.rows)));
+      const task = rows.find(t => t.id === change.id);
+      if (!task || task.revision !== change.expectedRevision || task.done) return fail(409);
+      const next = answer(rows, change);
+      const encoded = JSON.stringify(next);
+      if (Buffer.byteLength(encoded) > 1999900) return fail(413);
+      if (!write.get(encoded, current.version)) return fail(409);
+      const verified = read.get()!;
+      if (verified.rows !== encoded) return fail(409);
+      res.setHeader("Content-Type","application/json");
+      res.end(JSON.stringify({version:verified.version, task:next.find(t=>t.id===change.id)}));
+      return;
+    }
     if (req.method === "GET") result = read.get();
     else if (req.method === "PUT") {
       const buffers = [];
