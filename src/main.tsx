@@ -24,6 +24,7 @@ import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./im
 import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { ServerReply } from "./ServerReply.tsx";
+import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
 type Data = { confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
@@ -647,6 +648,7 @@ function App() {
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
           {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
+          <OfflineAccess/>
         </footer>
       </main>
       <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">

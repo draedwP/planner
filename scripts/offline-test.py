@@ -2,10 +2,22 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
-from threading import Thread
+from threading import Thread, Event
 from playwright.sync_api import sync_playwright
 
-with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory="dist")) as server, sync_playwright() as pw:
+class Fixture(SimpleHTTPRequestHandler):
+    changed = False
+    requested = Event()
+    def do_GET(self):
+        if self.changed and self.path == "/index.html":
+            self.requested.set()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"different build")
+            return
+        super().do_GET()
+
+with ThreadingHTTPServer(("127.0.0.1", 0), partial(Fixture, directory="dist")) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     for width in (390, 1280):
@@ -45,13 +57,40 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
         page.get_by_text("Check-in saved on this device").wait_for()
         page.close()
         page = context.new_page()
+        page.set_default_timeout(7000)
         page.goto(url)
         page.locator(".hero").get_by_text("Offline example", exact=True).wait_for()
         page.get_by_text("Proofread", exact=True).wait_for()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not page.evaluate("async () => !!(await caches.match('/api/tasks'))")
         assert not page.evaluate("async () => (await Promise.all((await caches.keys()).map(async k => (await (await caches.open(k)).keys()).map(r=>r.url)))).flat().some(u=>u.includes('api/'))")
+        page.get_by_text("Install and offline access").click()
+        page.get_by_text("Ready for offline startup.",exact=True).wait_for()
+        page.evaluate("""async () => {
+          const key = (await caches.keys()).find(k=>k.startsWith('daymark-shell-'));
+          const cache = await caches.open(key);
+          await cache.delete('/index.html');
+          await cache.put('/mark.svg',new Response('wrong icon'));
+        }""")
+        page.get_by_text("Check offline files",exact=True).click()
+        page.get_by_text("Offline files incomplete.",exact=False).wait_for()
+        page.get_by_text("Repair offline files",exact=True).click()
+        page.get_by_text("Repair failed",exact=False).wait_for()
+        context.set_offline(False)
+        Fixture.changed = True
+        Fixture.requested.clear()
+        page.get_by_text("Repair offline files",exact=True).click()
+        assert Fixture.requested.wait(5)
+        page.get_by_text("Repair failed",exact=False).wait_for()
+        assert not page.evaluate("async () => !!(await caches.match('/index.html'))")
+        Fixture.changed = False
+        page.get_by_text("Repair offline files",exact=True).click()
+        page.get_by_text("Ready for offline startup.",exact=True).wait_for()
+        context.set_offline(True)
+        page.reload()
+        page.get_by_text("Proofread",exact=True).wait_for()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         context.close()
-        print(width, "offline reload, edit and reopen passed")
+        print(width, "offline reload, edit, mismatched build rejection and repair passed")
     browser.close()
     server.shutdown()

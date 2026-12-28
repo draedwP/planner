@@ -25,3 +25,16 @@ Only use trusted devices. No hosting or access policy is configured by this code
 For a synthetic test install Python Playwright with Chromium and run
 `python scripts/sync-test.py` after building. The test creates a disposable
 database and key. Set CHROMIUM to override the browser executable.
+
+## Verify offline startup
+
+After opening the production build on a trusted device, expand **Install and offline access**.
+Daymark checks the active worker’s cached app files against the build manifest.
+If files are missing or damaged, reconnect to your private server and select
+**Repair offline files**. Repair only requests the app files from that build.
+If a newer release is on the server, close all Daymark windows and reopen
+online to let the new worker take over. Check again before going offline.
+
+This check covers startup files only. It does not back up task data, verify
+device notification delivery or guarantee that the browser will retain files
+after storage cleanup. Run it in the installed app as well as the browser.

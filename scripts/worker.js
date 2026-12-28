@@ -1,9 +1,39 @@
 const prefix = "daymark-shell-";
 const name = prefix + version;
+async function matchesBuild(path, response) {
+  if (!response || response.status !== 200 || response.redirected) return false;
+  const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("") === digests[path];
+}
+
+// Use only the active build's fixed list. Never cache an API response or a different release.
+async function offlineFiles(repair) {
+  const cache = await caches.open(name);
+  const missing = [];
+  for (const path of paths) {
+    if (!await matchesBuild(path, await cache.match(path))) missing.push(path);
+  }
+  if (!missing.length) return true;
+  if (!repair) return false;
+  const replacements = await Promise.all(missing.map(async path => {
+    const response = await fetch(path, {cache:"no-store",redirect:"error"});
+    if (!await matchesBuild(path,response.clone())) throw Error("Build changed");
+    return [path,response];
+  }));
+  for (const [path,response] of replacements) await cache.put(path,response);
+  return offlineFiles(false);
+}
+
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(name).then(cache =>
-    cache.addAll(paths.map(path => new Request(path, { cache: "reload", redirect: "error" })))
-  ));
+  event.waitUntil(offlineFiles(true).then(ok => {
+    if (!ok) throw Error("Could not verify offline files");
+  }));
+});
+self.addEventListener("message", event => {
+  const port = event.ports[0];
+  if (!port || event.data?.type !== "daymark-offline") return;
+  event.waitUntil(offlineFiles(event.data.repair === true)
+    .then(ok => port.postMessage(ok), () => port.postMessage(false)));
 });
 // Let old tabs finish before retiring their assets.
 self.addEventListener("activate", event => {
