@@ -28,12 +28,21 @@ try {
   assert.deepEqual(Object.keys(body),["prompt"]);
   assert.ok(!body.prompt.includes("fixture"));
   const reply = body.prompt.match(/[a-f0-9]{32} DONE/)[0];
-  const preview = await (await api("question",owner,"POST",reply)).json();
+  const {change:preview,receipt} = await (await api("question",owner,"POST",reply)).json();
   assert.deepEqual(preview,{id:"fixture",expectedRevision:1,kind:"complete"});
   assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows});
-  const save = () => api("check-in",owner,"POST",JSON.stringify(preview));
+  const save = (key=owner,change=preview) => api("question",key,"PUT",JSON.stringify({change,receipt}));
+  assert.equal((await save(reader)).status,401);
+  assert.equal((await save(owner,{...preview,kind:"progress",nextStep:"Edit"})).status,409);
+  assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows});
   assert.equal((await save()).status,200);
   assert.equal((await save()).status,409);
   assert.equal((await api("question",owner,"POST",reply)).status,409);
+  const saved = await (await api("tasks",owner)).json();
+  assert.equal(saved.version,2);
+  assert.equal(saved.rows[0].done,true);
+  saved.rows.push({...rows[0],id:"second"});
+  assert.equal((await api("tasks",owner,"PUT",JSON.stringify(saved))).status,200);
+  assert.equal((await api("question",reader)).status,204);
   console.log("Scoped question and owner confirmation passed");
 } finally { child.kill(); }
