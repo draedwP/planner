@@ -1,10 +1,16 @@
-# Planner
+# Daymark
 
 A private, single-user planner for two Macs and a phone. Help the user pick one action, start it and finish the day without losing deadlines.
 
-## First review
+## Run locally
 
-The first feature branch implements the rules for applying an explicit answer to a daily check-in. The interface, storage and scheduled messages are still to come. On the feature branch use Node.js 24 and run `node --test test/*.test.ts`. No package install or credentials are needed.
+Use Node.js 24. Run `npm ci`, `npm test`, then `npm run build`.
+For local development run `npm run dev` and open the localhost URL printed by Vite.
+For offline startup and optional private sync follow [the server guide](docs/private-sync.md).
+
+Today recommends up to three tasks. Calendar accepts read-only snapshots of timed events.
+Reminders run while the app is open. Check-ins use a manual ChatGPT copy and paste step.
+The app does not schedule ChatGPT messages or deliver closed-app push notifications.
 
 ## How to collaborate
 

@@ -1,0 +1,703 @@
+/// <reference types="vite/client" />
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  CalendarDays,
+  Sun,
+  ListChecks,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Play,
+  X,
+  Flag,
+  LockKeyhole,
+} from "lucide-react";
+import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
+import { repeat } from "./repeat.ts";
+import { todayPlan, type Entry } from "./plan.ts";
+import "./style.css";
+
+import { parseCalendar, type Snapshot } from "./import.ts";
+import { exchange, reconcile } from "./sync.ts";
+import { answer, period } from "./daily.ts";
+import { DailyCard } from "./DailyCard.tsx";
+type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+const key = "daymark.local.1";
+function read(): Data {
+  const raw = localStorage.getItem(key);
+  return raw ? JSON.parse(raw) : { rows: [], timer: null };
+}
+function display(
+  day: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
+) {
+  return new Date(day + "T12:00Z").toLocaleDateString("en-GB", {
+    ...options,
+    timeZone: "UTC",
+  });
+}
+function local(value: string | null) {
+  return value ? dayKey(value) + "T" + timeKey(value) : "";
+}
+function stamp(value: string) {
+  return display(dayKey(value)) + " · " + timeKey(value);
+}
+function blank(event = false, plannedAt: string | null = null): Entry {
+  return {
+    id: crypto.randomUUID(),
+    title: "",
+    nextStep: null,
+    revision: 0,
+    plannedAt,
+    dueAt: null,
+    done: false,
+    moves: 0,
+    event,
+  };
+}
+import { coach } from "./coach/coach.ts";
+import { ReminderPanel } from "./ReminderPanel.tsx";
+function reminderRows() { return read().rows; }
+function App() {
+  const [data, set] = useState(read),
+    [now, tick] = useState(Date.now);
+  const [page, go] = useState("Today"),
+    [selected, select] = useState("");
+  const [edit, open] = useState<Entry | null>(null),
+    [error, warn] = useState("");
+  const [syncStatus, report] = useState("");
+  const [busy, pending] = useState(false);
+  const [automatic, enable] = useState(false);
+  const access = useRef<HTMLInputElement>(null);
+  const running = useRef(false);
+  const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
+  async function sync(token: string, activate = false) {
+    if (running.current) return;
+    running.current = true;
+    pending(true);
+    try {
+      // The planner lock is held only while saving, so tasks stay editable during a slow sync.
+      await navigator.locks.request(key + ".sync", async () => {
+        const start = read();
+        const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
+          navigator.locks.request(key, () => {
+            localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
+          }));
+        await navigator.locks.request(key, () => {
+          const d = read();
+          const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
+          const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
+          const next = { ...d, rows, timer, synced, sent: undefined };
+          localStorage.setItem(key, JSON.stringify(next));
+          set(next);
+        });
+        if (activate) enable(true);
+        report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
+      });
+    } catch (e) {
+      if (e instanceof Error && e.name === "SyncPaused") enable(false);
+      report(e instanceof Error ? e.message : "Sync failed. Local data kept.");
+    } finally { running.current = false; pending(false); }
+  }
+  useEffect(() => {
+    if (!automatic) return;
+    function refresh() {
+      if (document.hidden || !navigator.onLine || !access.current?.value) return;
+      void sync(access.current.value);
+    }
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [automatic]);
+  useEffect(() => {
+    if (!automatic || !dirty || !navigator.onLine) return;
+    const timeout = window.setTimeout(() => {
+      if (access.current?.value && navigator.onLine) void sync(access.current.value);
+    }, 750);
+    return () => clearTimeout(timeout);
+  }, [automatic, dirty, data.rows]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { rows, timer, snapshot } = data;
+  const calendar = snapshot ? rows.concat(snapshot.events) : rows;
+  const [preview, stage] = useState<Snapshot | null>(null);
+  function replaceSnapshot(next?: Snapshot) {
+    change((current) => {
+      if (current.snapshot?.version !== snapshot?.version)
+        throw Error("The calendar changed. Check the latest snapshot first.");
+      return { ...current, snapshot: next };
+    });
+    stage(null);
+  }
+  const today = dayKey(new Date(now).toISOString()),
+    day = selected || today;
+  const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
+  const suggestions = coach(rows, now);
+  const picks = suggestions.main ? [suggestions.main.task, ...suggestions.extras.map(item => item.task)] : [];
+  const { deadline, overdue } = todayPlan(rows, today, now);
+  const slot = period(new Date(now).toISOString(), data.morning, data.evening);
+  const active = rows.find((t) => t.id === timer?.id);
+  const main = active || picks[0];
+  const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
+  const countdown =
+    String(Math.floor(left / 60)).padStart(2, "0") +
+    ":" +
+    String(left % 60).padStart(2, "0");
+  useEffect(() => {
+    const refresh = () => {
+      set(read());
+      tick(Date.now());
+    };
+    const i = setInterval(() => tick(Date.now()), timer ? 1000 : 15000);
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(i);
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [timer]);
+  useEffect(() => {
+    warn("");
+    if (edit) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [edit]);
+  useEffect(() => {
+    document.title = timer
+      ? (left ? countdown : "Time up") + " · Daymark"
+      : "Daymark";
+  }, [timer, left]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
+      if (!edit && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
+        e.preventDefault();
+        open(blank());
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [edit]);
+  async function change(fn: (d: Data) => Data) {
+    try {
+      await navigator.locks.request(key, () => {
+        const current = read();
+        const result = fn(current);
+        const encoded = JSON.stringify(result);
+        localStorage.setItem(key, encoded);
+        if (localStorage.getItem(key) !== encoded) throw Error("Could not verify the saved change.");
+        set(result);
+        report("");
+        warn("");
+        // Close only the editor this change came from, not one opened while it was saving.
+        open((current) => (current === edit ? null : current));
+        tick(Date.now());
+      });
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Could not save on this device.");
+    }
+  }
+  function update(item: Entry, interval = 0, count = 1) {
+    change((d) => ({
+      ...d,
+      rows: repeat(d.rows, item, interval, count),
+      timer: item.done && d.timer?.id === item.id ? null : d.timer,
+    }));
+  }
+  function focus(minutes: number) {
+    change((d) => {
+      if (
+        JSON.stringify(timer) !== JSON.stringify(d.timer) ||
+        !d.rows.some((t) => t.id === main?.id && !t.done)
+      )
+        throw Error("Refresh to see the current session.");
+      return {
+        ...d,
+        timer: minutes
+          ? { id: main!.id, end: Date.now() + minutes * 60000 }
+          : null,
+      };
+    });
+  }
+  function check(t: Entry) {
+    return (
+      <button
+        className="check"
+        aria-label={(t.done ? "Reopen " : "Complete ") + t.title}
+        key={t.id}
+        onKeyDown={(e) => {
+          if (e.repeat && (e.key === "Enter" || e.key === " "))
+            e.preventDefault();
+        }}
+        onClick={(event) => {
+          // A different task can slide under the pointer after completion.
+          const time = performance.now();
+          const prev = lastCheck.current;
+          const { clientX: x, clientY: y } = event;
+          if (
+            event.detail > 0 &&
+            prev.id !== t.id &&
+            time - prev.time < 450 &&
+            Math.hypot(x - prev.x, y - prev.y) < 22
+          )
+            return;
+          lastCheck.current = { time, x, y, id: t.id };
+          update({ ...t, done: !t.done });
+        }}
+      >
+        {t.done && <Check size={17} />}
+      </button>
+    );
+  }
+  function row(t: Entry) {
+    return (
+      <article key={t.id} className={t.done ? "done" : ""}>
+        {check(t)}
+        <button className="entry" onClick={() => open(t)}>
+          {t.title}
+          {t.nextStep && <small>{t.nextStep}</small>}
+          {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
+          {t.dueAt && <small className="due">Due {stamp(t.dueAt)}</small>}
+        </button>
+      </article>
+    );
+  }
+  const tabs = [
+    ["Today", Sun],
+    ["Tasks", ListChecks],
+    ["Calendar", CalendarDays],
+  ] as const;
+  return (
+    <>
+      <header>
+        <strong>
+          <img src="/mark.svg" width="32" alt="" />
+          Daymark
+        </strong>
+        <nav>
+          {tabs.map(([name, Icon]) => (
+            <button
+              key={name}
+              aria-current={page === name ? "page" : undefined}
+              onClick={() => go(name)}
+            >
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <button
+          className="primary"
+          onClick={() =>
+            open(blank(false, page === "Calendar" ? toUtc(day, "09:00") : null))
+          }
+        >
+          <Plus size={19} />
+          Add task
+        </button>
+      </header>
+      <main>
+        <div className="bar">
+          <div>
+            <small>
+              {display(today, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}{" "}
+              · Tallinn
+            </small>
+            <h1>{page}</h1>
+          </div>
+          {timer && page !== "Today" && (
+            <button onClick={() => go("Today")}>
+              {left ? countdown : "Time up"}
+            </button>
+          )}
+        </div>
+        {!edit && error && <p role="alert">{error}</p>}
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows}/>
+        {page === "Today" && (
+          <div className="grid">
+            <div>
+              <section className="hero">
+                <b>{timer ? "Focus session" : "Main task"}</b>
+                {main ? (
+                  <>
+                    <div className="title">
+                      {check(main)}
+                      <button className="entry" onClick={() => open(main)}>
+                        {main.title}
+                      </button>
+                    </div>
+                    <p>
+                      {suggestions.main?.task.id === main.id
+                        ? suggestions.main.step || suggestions.main.why
+                        : main.nextStep}
+                    </p>
+                    {main.plannedAt && (
+                      <small>Planned {stamp(main.plannedAt)}</small>
+                    )}
+                    <div className="actions">
+                      {timer ? (
+                        <>
+                          <strong role="timer">
+                            {left ? countdown : "Time up"}
+                          </strong>
+                          <button onClick={() => focus(0)}>
+                            {left ? "Stop" : "Dismiss"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="primary" onClick={() => focus(5)}>
+                            <Play size={16} />
+                            Start 5 min
+                          </button>
+                          <button onClick={() => focus(25)}>
+                            Focus 25 min
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2>What’s worth starting today?</h2>
+                    <button className="primary" onClick={() => open(blank())}>
+                      <Plus size={18} />
+                      Add a task
+                    </button>
+                  </>
+                )}
+              </section>
+              <div className="bar">
+                <h3>Up next</h3>
+                <button onClick={() => go("Tasks")}>
+                  All tasks <ChevronRight size={16} />
+                </button>
+              </div>
+              {picks
+                .filter((t) => t !== main)
+                .slice(0, 2)
+                .map(row)}
+              {picks.length < 2 && <small>Room for another task</small>}
+            </div>
+            <aside>
+              {main && slot && data.answered !== slot && (
+                <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
+                  submit={changeRequest => change(d => {
+                    if (d.answered === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
+                      throw Error("This check-in has closed.");
+                    return {
+                      ...d, answered: slot, rows: answer(d.rows, changeRequest),
+                      timer: changeRequest.kind === "complete" && d.timer?.id === changeRequest.id ? null : d.timer,
+                    };
+                  })}/>
+              )}
+              {slot && data.answered === slot && <p role="status">Check-in saved on this device</p>}
+              <section>
+                <b className="due">
+                  <Flag size={16} />
+                  Next deadline
+                </b>
+                {deadline ? (
+                  <button className="entry" onClick={() => open(deadline)}>
+                    {deadline.title}
+                    <small className="due">
+                      {Date.parse(deadline.dueAt!) < now ? "Overdue · " : ""}
+                      {stamp(deadline.dueAt!)}
+                    </small>
+                  </button>
+                ) : (
+                  <p>No upcoming deadlines</p>
+                )}
+                {overdue.length > 0 && (
+                  <details>
+                    <summary className="due">
+                      Overdue ({overdue.length})
+                    </summary>
+                    {overdue.map(row)}
+                  </details>
+                )}
+              </section>
+              <section>
+                <b>Today’s events</b>
+                {calendar
+                  .filter(
+                    (t) =>
+                      t.event && t.plannedAt && dayKey(t.plannedAt) === today,
+                  )
+                  .sort(order)
+                  .map(block)}
+                <button
+                  onClick={() => open(blank(true, toUtc(today, "12:00")))}
+                >
+                  <Plus size={16} />
+                  Add event
+                </button>
+              </section>
+            </aside>
+          </div>
+        )}
+        {page === "Tasks" && (
+          <>
+            <h3>Open</h3>
+            {rows.filter((t) => !t.event && !t.done).map(row)}
+            {!rows.some((t) => !t.event && !t.done) && <p>No open tasks</p>}
+            <h3>Completed</h3>
+            {rows.filter((t) => t.done).map(row)}
+          </>
+        )}
+        {page === "Calendar" && (
+          <>
+            <div className="bar">
+              <button
+                aria-label="Previous day"
+                onClick={() => select(addDays(day, -1))}
+              >
+                <ChevronLeft />
+              </button>
+              <button onClick={() => select("")}>
+                {display(day, { month: "long", year: "numeric" })} · Today
+              </button>
+              <button
+                aria-label="Next day"
+                onClick={() => select(addDays(day, 1))}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="week">
+              {weekDays(day).map((d) => (
+                <div key={d} className={day === d ? "selected" : ""}>
+                  <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
+                    {display(d, { weekday: "short", day: "numeric" })}
+                  </button>
+                  {calendar
+                    .filter((t) => t.plannedAt && dayKey(t.plannedAt) === d)
+                    .sort(order)
+                    .map(block)}
+                </div>
+              ))}
+            </div>
+            <button onClick={() => open(blank(true, toUtc(day, "12:00")))}>
+              <Plus size={16} />
+              Fixed event · {display(day)}
+            </button>
+            <details>
+              <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
+              <p>Local snapshot of event starts only. Import again to refresh.
+                Recurring, all-day and unsupported times are skipped.</p>
+              <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
+                onChange={async e => {
+                  const input = e.currentTarget;
+                  const file = input.files?.[0];
+                  if (!file) return;
+                  input.value = "";
+                  input.disabled = true;
+                  stage(null);
+                  warn("");
+                  try {
+                    if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
+                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID() });
+                  } catch (error) {
+                    warn(error instanceof Error ? error.message : "Cannot read calendar.");
+                  } finally {
+                    input.disabled = false;
+                  }
+                }} />
+              {preview && <>
+                <p role="status">{preview.events.length} events · {preview.skipped} skipped.
+                  This replaces only imported events.</p>
+                <button onClick={() => replaceSnapshot(preview)}>Use snapshot</button>
+                <button onClick={() => stage(null)}>Cancel</button>
+              </>}
+              {snapshot && !preview &&
+                <button onClick={() => replaceSnapshot()}>Clear imported events</button>}
+            </details>
+          </>
+        )}
+        <footer>
+          <details>
+            <summary>Check-in times · Tallinn</summary>
+            <p>These times control when questions appear on Today on this device.</p>
+            <form key={[data.morning,data.evening].join("/")} onSubmit={e=>{
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const morning = String(fields.get("morning"));
+              const evening = String(fields.get("evening"));
+              change(d=>{
+                if (morning >= evening) throw Error("Morning must come before evening.");
+                return {...d,morning,evening};
+              });
+            }}>
+              <label>Morning<input type="time" required name="morning" defaultValue={data.morning ?? "08:30"}/></label>
+              <label>Evening<input type="time" required name="evening" defaultValue={data.evening ?? "20:30"}/></label>
+              <button>Save times</button>
+            </form>
+          </details>
+          <details>
+            <summary>Private sync · Europe/Tallinn</summary>
+            <p>Sync tasks and manual events with your private Daymark server.
+              Imported calendars and timers stay on this device. Conflicting edits appear as separate tasks.</p>
+            <form onSubmit={e => {
+              e.preventDefault();
+              const input = e.currentTarget.elements.namedItem("access") as HTMLInputElement;
+              const submitter = (e.nativeEvent as SubmitEvent).submitter;
+              void sync(input.value, submitter?.id === "start-sync");
+            }}>
+              <label>Server access key
+                <input ref={access} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
+              </label>
+              <button disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
+              {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this session</button>}
+            </form>
+            {automatic && <button disabled={busy} onClick={()=>{
+              enable(false);
+              if (access.current) access.current.value = "";
+              report("Auto-sync stopped. Access key cleared.");
+            }}>Stop auto-sync</button>}
+            <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
+            <p role="status">{syncStatus}</p>
+          </details>
+          {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
+          {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
+        </footer>
+      </main>
+      <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">
+        {edit && (
+          <form
+            key={edit.id}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              const field = (k: string) => String(form.get(k) ?? "").trim();
+              const instant = (k: string) =>
+                field(k)
+                  ? toUtc(field(k).slice(0, 10), field(k).slice(11, 16))
+                  : null;
+              try {
+                update({
+                  ...edit,
+                  title: field("title"),
+                  nextStep: field("step") || null,
+                  plannedAt: instant("plan"),
+                  dueAt: instant("due"),
+                }, Number(field("repeat")), Number(field("count")));
+              } catch {
+                warn(
+                  "Choose a valid Tallinn time outside the skipped or repeated hour.",
+                );
+              }
+            }}
+          >
+            <div className="bar">
+              <h2>
+                {edit.revision ? "Edit" : "New"} {edit.event ? "event" : "task"}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => open(null)}
+              >
+                <X />
+              </button>
+            </div>
+            <label>
+              Title
+              <input
+                name="title"
+                autoFocus
+                defaultValue={edit.title}
+                required
+                maxLength={180}
+              />
+            </label>
+            {!edit.event && (
+              <label>
+                {edit.moves >= 2 ? "Try a smaller step" : "Next step"}
+                <input name="step" defaultValue={edit.nextStep ?? ""} />
+              </label>
+            )}
+            <label>
+              {edit.event ? "Fixed time" : "Planned start"} · Tallinn
+              <input
+                type="datetime-local"
+                required={edit.event}
+                name="plan"
+                defaultValue={local(edit.plannedAt)}
+              />
+            </label>
+            {!edit.event && (
+              <label>
+                Deadline · Tallinn
+                <input
+                  type="datetime-local"
+                  name="due"
+                  defaultValue={local(edit.dueAt)}
+                />
+              </label>
+            )}
+            {!edit.event && !edit.revision && (
+              <div className="repeat">
+                <label>Repeat
+                  <select name="repeat" defaultValue="0">
+                    <option value="0">Once</option>
+                    <option value="1">Daily</option>
+                    <option value="7">Weekly</option>
+                  </select>
+                </label>
+                <label>Total occurrences (2–52)
+                  <input name="count" type="number" step="any" defaultValue="4"/>
+                </label>
+                <small>Each occurrence can be edited and completed separately.</small>
+              </div>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <button className="primary">Save</button>
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+  function order(a: Entry, b: Entry) {
+    return a.plannedAt!.localeCompare(b.plannedAt!);
+  }
+  function block(t: Entry) {
+    if (t.id.startsWith("import:")) return (
+      <div className="block fixed" key={t.id}>
+        <small>{timeKey(t.plannedAt!)} · Read only</small>{t.title}
+      </div>
+    );
+    return (
+      <button
+        key={t.id}
+        className={
+          "block " + (t.event ? "fixed " : "") + (t.done ? "done" : "")
+        }
+        onClick={() => open(t)}
+      >
+        <small>
+          {t.event ? <LockKeyhole size={13} /> : null} {timeKey(t.plannedAt!)}
+        </small>
+        {t.title}
+      </button>
+    );
+  }
+}
+createRoot(document.getElementById("root")!).render(<App />);
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    console.warn("Daymark could not enable offline startup.");
+  });
+}

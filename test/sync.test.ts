@@ -1,0 +1,83 @@
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import type { Entry } from "../src/plan.ts";
+import { exchange, reconcile } from "../src/sync.ts";
+
+const t = { id:"x", revision:1, title:"Practice", plannedAt:null, dueAt:null,
+  done:false, event:false, nextStep:null, moves:0 };
+const row = t;
+const done = {...t, revision:2, done:true};
+const edited = {...t, revision:2, nextStep:"Review"};
+
+test("pull remote completion and push independent offline edits",()=>{
+  assert.deepEqual(reconcile([t],[t],[done]),[done]);
+  assert.deepEqual(reconcile([t],[edited],[t]),[edited]);
+  assert.deepEqual(reconcile([t],[done],[done]),[done]);
+});
+test("simultaneous edits preserve both versions",()=>{
+  const rows = reconcile([t],[edited],[done]);
+  assert.deepEqual(rows[0], done);
+  assert.notEqual(rows[1].id,t.id);
+  assert.equal(rows[1].nextStep,"Review");
+  assert.equal(rows[1].done,false);
+});
+test("reject ambiguous IDs and missing history",()=>{
+  assert.throws(()=>reconcile([], [t,t], []));
+  assert.throws(()=>reconcile([t],[edited],[]));
+  assert.throws(()=>reconcile([],[],[{...t,id:"import:1"}]));
+});
+
+// A synthetic server. When lose is set, the write is stored but its response never arrives.
+function serve(t: TestContext, rows: Entry[]) {
+  const server = { version: 1, rows, lose: false, reject: false };
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    if (init.method === "PUT") {
+      if (server.reject) return new Response(null, { status: 409 });
+      server.rows = JSON.parse(String(init.body)).rows;
+      server.version++;
+      if (server.lose) throw Error("Connection lost");
+    }
+    return Response.json({ version: server.version, rows: server.rows });
+  });
+  return server;
+}
+test("retrying after a lost response does not duplicate a conflict copy",async t=>{
+  const server = serve(t,[done]);
+  server.lose = true;
+  await assert.rejects(exchange("key",[row],[edited]));
+  server.lose = false;
+  const rows = await exchange("key",[row],[edited]);
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows[0],done);
+  assert.equal(rows[1].nextStep,"Review");
+});
+test("a conflict copy finished elsewhere is not created again on retry",()=>{
+  const [kept,copy] = reconcile([row],[edited],[done]);
+  const rows = reconcile([row],[edited],[kept,{...copy,revision:2,done:true}]);
+  assert.deepEqual(rows.map(r=>r.done),[true,true]);
+});
+test("editing on after a lost response does not conflict with this device's own upload",async t=>{
+  const server = serve(t,[row]);
+  let sent: Entry[] = [];
+  const attempt = (local: Entry[]) => exchange("key",[row],local,sent,async rows=>{ sent = rows; });
+  server.lose = true;
+  await assert.rejects(attempt([edited]));
+  // The next upload is refused, so the server still holds the first one.
+  const newer = {...edited, revision:3, nextStep:"Send"};
+  server.lose = false;
+  server.reject = true;
+  await assert.rejects(attempt([newer]));
+  server.reject = false;
+  assert.deepEqual(await attempt([newer]),[newer]);
+});
+test("another device's version is still kept after a lost response",async t=>{
+  const server = serve(t,[done]);
+  let sent: Entry[] = [];
+  const attempt = (local: Entry[]) => exchange("key",[row],local,sent,async rows=>{ sent = rows; });
+  server.lose = true;
+  await assert.rejects(attempt([edited]));
+  server.lose = false;
+  const rows = await attempt([{...edited, revision:3, nextStep:"Send"}]);
+  assert.deepEqual(rows[0],done);
+  assert.ok(rows.some(r=>r.nextStep==="Send"));
+});
