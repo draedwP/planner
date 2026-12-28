@@ -83,6 +83,35 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         b.get_by_text("Auto-sync on · Local changes pending",exact=True).wait_for()
         with b.expect_response(lambda r:r.url==api and r.request.method=="PUT"):
             b.context.set_offline(False)
+        b.get_by_text("No pending edits",exact=False).wait_for()
+        for device, label in [(a,"Desktop"), (b,"Phone")]:
+            device.bring_to_front()
+            device.locator("footer summary").filter(has_text="Private sync").click()
+            device.get_by_text("Last verified sync",exact=False).wait_for()
+            def outage(route):
+                if route.request.method == "PUT":
+                    route.fulfill(status=503,body="")
+                else:
+                    route.continue_()
+            device.route(api,outage)
+            add(device,label+" outage")
+            device.get_by_text("Retry now",exact=True).wait_for()
+            assert device.get_by_text("Local changes pending",exact=False).is_visible()
+            assert device.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            device.unroute(api,outage)
+            with device.expect_response(lambda r:r.url==api and r.request.method=="PUT"):
+                if device==a:
+                    device.get_by_text("Retry now",exact=True).click()
+                else:
+                    device.context.set_offline(True)
+                    device.get_by_text("Offline · Sync resumes",exact=False).wait_for()
+                    device.context.set_offline(False)
+            device.get_by_text("Retry now",exact=True).wait_for(state="detached")
+            device.get_by_text("No pending edits",exact=False).wait_for()
+            device.locator("footer summary").filter(has_text="Private sync").click()
+        titles = [item["title"] for item in a.request.get(api,headers=headers).json()["rows"]]
+        assert titles.count("Desktop outage")==titles.count("Phone outage")==1
+        print("Desktop retry and phone reconnect after failed uploads saved each edit once")
         b.get_by_text("Stop auto-sync",exact=True).click()
         assert b.locator("[name=access]").input_value()==""
         assert any(t["title"]=="Queued offline" for t in a.request.get(api,headers=headers).json()["rows"])
@@ -91,9 +120,31 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             b.get_by_text("Auto-sync this session",exact=True).click()
         b.get_by_text("Sync unavailable.",exact=False).wait_for()
         assert b.get_by_text("Stop auto-sync",exact=True).count()==0
+        b.get_by_text("Sync paused. Open Private sync",exact=False).wait_for()
+        # Simulate the server committing the edit but the tab losing its receipt.
+        a.bring_to_front()
+        def lose_receipt(route):
+            if route.request.method=="PUT":
+                assert route.fetch().ok
+                route.abort()
+            else:
+                route.continue_()
+        a.route(api,lose_receipt)
+        add(a,"Lost receipt")
+        a.get_by_text("Retry now",exact=True).wait_for()
+        a.unroute(api,lose_receipt)
+        after_upload = a.request.get(api,headers=headers).json()
+        assert sum(t["title"]=="Lost receipt" for t in after_upload["rows"])==1
         a.reload()
+        a.get_by_text("Last verified sync",exact=False).wait_for()
         a.get_by_text("Auto-sync this session",exact=True).wait_for(state="attached")
         assert a.locator("[name=access]").input_value()==""
+        a.locator("footer summary").filter(has_text="Private sync").click()
+        a.locator("[name=access]").fill(key)
+        sync(a,after_upload["version"])
+        assert a.request.get(api,headers=headers).json()["version"]==after_upload["version"]
+        assert a.get_by_text("Local changes pending",exact=False).count()==0
+        print("Lost upload receipt reconciled after reload without another write")
         print("Session start, edit push, focus pull, reconnect, stop and reload passed")
         browser.close()
     finally:

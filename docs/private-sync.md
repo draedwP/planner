@@ -14,8 +14,12 @@ internet. Use a dedicated hostname with no other applications.
 Open Private sync on each device, enter the same key and choose Sync now.
 Alternatively choose Auto-sync this session on each device. After the first
 successful exchange, edits queue a sync after 750 ms. A visible tab also checks
-every 30 seconds, on focus and when connectivity returns. A failed authorization
-or missing server history stops automatic checks. Stop auto-sync clears the key.
+every 30 seconds, on focus and when connectivity returns. A temporary outage
+keeps an active session open. Retry now checks the server before resending edits.
+The last verified time records a successful exchange on this device. Later edits
+can still be pending. Invalid responses, failed authorization, rate limits and
+missing server history stop automatic checks. Open Private sync for details and
+restart only after resolving the issue or waiting for the limit to reset. Stop auto-sync clears the key.
 Reloading or closing the page also ends the session. Imported snapshots and timers stay local.
 A concurrent edit becomes a separate Conflict item for manual review.
 If the server database is replaced, clients with missing history stop syncing.

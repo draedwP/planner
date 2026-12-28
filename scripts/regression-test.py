@@ -88,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 selected.get_by_text("Example break").wait_for()
                 page.get_by_label("Calendar file").set_input_files(upload)
                 page.get_by_text("Use snapshot").click()
+                selected.get_by_text("Workshop").wait_for()
                 page.reload()
                 page.locator("aside").get_by_text("Workshop").wait_for()
                 page.locator("nav button",has_text="Calendar").click()
@@ -157,7 +158,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             page.wait_for_timeout(300)
             check("tasks can be saved while a sync is waiting", saved(page)["rows"][0]["done"])
             held[0].continue_()
-            page.get_by_text("Verified").wait_for()
+            page.locator("footer p[role=status]").filter(has_text="Verified 2 items").wait_for()
             data = saved(page)
             check("an edit made during a sync is kept and still pending",
                   [r["done"] for r in data["rows"]] == [True, False] and not data["synced"][0]["done"])

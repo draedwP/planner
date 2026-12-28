@@ -97,3 +97,27 @@ test("sync exposes only verified confirmation periods, including after upload",a
   await assert.rejects(run([edited]),/Invalid check-in status/);
   assert.deepEqual(seen,[[slot],[slot,"2027-01-03 Evening"]]);
 });
+
+test("temporary server outages leave a session retryable on both reads and writes",async t=>{
+  let status = 503;
+  let writing = false;
+  t.mock.method(globalThis,"fetch",async (_url:string, init:RequestInit)=>{
+    if (writing && init.method==="GET") return Response.json({version:1,rows:[row]});
+    return new Response(null,{status});
+  });
+  for (writing of [false,true]) {
+    for (status of [408,500,502,503,504])
+      await assert.rejects(exchange("key",[row],[edited]),{name:"SyncRetry"});
+    for (status of [401,403,429])
+      await assert.rejects(exchange("key",[row],[edited]),{name:"SyncPaused"});
+  }
+});
+test("invalid remote content pauses sync before any upload",async t=>{
+  let calls = 0;
+  t.mock.method(globalThis,"fetch",async ()=>{
+    calls++;
+    return Response.json({version:1,rows:[row,row]});
+  });
+  await assert.rejects(exchange("key",[],[edited]),{name:"SyncPaused"});
+  assert.equal(calls,1);
+});

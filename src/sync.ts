@@ -22,6 +22,12 @@ export function checked(value: unknown): Entry[] {
   return value;
 }
 
+function retry(message: string): never {
+  const error = Error(message);
+  error.name = "SyncRetry";
+  throw error;
+}
+
 function pause(message: string): never {
   const error = Error(message);
   error.name = "SyncPaused";
@@ -71,15 +77,24 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
       method: body ? "PUT" : "GET", body, redirect: "error", cache: "no-store",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(6000),
-    });
-    if (response.status === 409) throw Error("Another device saved changes. Retry sync.");
+    }).catch(() => retry("Cannot reach the server. Local edits kept."));
+    if (response.status === 409) retry("Another device saved changes. Retry sync.");
+    if ([408,500,502,503,504].includes(response.status))
+      retry("Server temporarily unavailable. Local edits kept.");
+    if (response.status === 429) pause("Server limit reached. Sync paused until you restart it after reset.");
     if (!response.ok) pause("Sync unavailable. Check the server and access key.");
-    const { version, rows, confirmed = [] } = await response.json();
-    if (!Array.isArray(confirmed) || confirmed.length > 2 || confirmed.some(slot =>
-      typeof slot !== "string" || !/^\d{4}-\d{2}-\d{2} (Morning|Evening)$/.test(slot)))
-      throw Error("Invalid check-in status");
-    if (!Number.isSafeInteger(version)) throw Error("Invalid sync response");
-    return { version, rows: checked(rows), confirmed };
+    const bodyText = await response.text().catch(() => retry("Connection interrupted. Local edits kept."));
+    try {
+      const { version, rows, confirmed = [] } = JSON.parse(bodyText);
+      if (!Array.isArray(confirmed) || confirmed.length > 2 || confirmed.some(slot =>
+        typeof slot !== "string" || !/^\d{4}-\d{2}-\d{2} (Morning|Evening)$/.test(slot)))
+        throw Error("Invalid check-in status");
+      if (!Number.isSafeInteger(version) || version < 0) throw Error("Invalid sync response");
+      return { version, rows: checked(rows), confirmed };
+    } catch (error) {
+      if (error instanceof SyntaxError) pause("Invalid server response. Sync paused.");
+      pause(error instanceof Error ? error.message : "Invalid sync response");
+    }
   }
   const server = await request();
   let confirmed = server.confirmed;
@@ -93,7 +108,7 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
     })]);
     const saved = await request(JSON.stringify({version: server.version, rows}));
     if (!equal(saved.rows, rows) || saved.version !== server.version + 1)
-      throw Error("Could not verify sync");
+      pause("Could not verify sync. Sync paused.");
     confirmed = saved.confirmed;
   }
   onConfirmed?.(confirmed);

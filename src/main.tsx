@@ -26,7 +26,7 @@ import { answer, period } from "./daily.ts";
 import { ServerReply } from "./ServerReply.tsx";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -76,6 +76,17 @@ function App() {
   const [edit, open] = useState<Entry | null>(null),
     [error, warn] = useState("");
   const [syncStatus, report] = useState("");
+  const [failure, setFailure] = useState<"paused" | "retry" | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    return () => {
+      window.removeEventListener("online",update);
+      window.removeEventListener("offline",update);
+    };
+  }, []);
   const [busy, pending] = useState(false);
   const [automatic, enable] = useState(false);
   const access = useRef<HTMLInputElement>(null);
@@ -98,16 +109,20 @@ function App() {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
           const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
-          const next = { ...d, rows, timer, synced, confirmed, sent: undefined };
+          const next = { ...d, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
           localStorage.setItem(key, JSON.stringify(next));
           set(next);
         });
+        setFailure(null);
         if (activate) enable(true);
         report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
       });
     } catch (e) {
-      if (e instanceof Error && e.name === "SyncPaused") enable(false);
-      report(e instanceof Error ? e.message : "Sync failed. Local data kept.");
+      const retryable = e instanceof Error && e.name === "SyncRetry";
+      if (!retryable) enable(false);
+      setFailure(retryable ? "retry" : "paused");
+      report(e instanceof Error && (retryable || e.name === "SyncPaused") ?
+        e.message : "Sync paused. Check local storage. Local edits kept.");
     } finally { running.current = false; pending(false); }
   }
   useEffect(() => {
@@ -636,6 +651,7 @@ function App() {
             {automatic && <button disabled={busy} onClick={()=>{
               enable(false);
               if (access.current) access.current.value = "";
+              setFailure(null);
               report("Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
@@ -653,6 +669,14 @@ function App() {
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
           {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
+          {data.verifiedAt && <small>Last verified sync · {local(data.verifiedAt)} Tallinn</small>}
+          {!online && <small role="status">Offline · {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
+          {failure && <div role="status">
+            {failure === "paused" ? "Sync paused. Open Private sync for details." :
+              automatic ? "Sync interrupted. Will retry while open." : "Sync interrupted. Retry in Private sync."}
+            {failure === "retry" && automatic && <button disabled={busy || !online}
+              onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}
+          </div>}
           <OfflineAccess/>
         </footer>
       </main>
