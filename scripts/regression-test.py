@@ -60,6 +60,24 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         morning = "2027-01-12T10:00:00Z"
 
         for width in (390,1280):
+            with app([task("kept")],width,now=morning) as page:
+                page.locator("nav button",has_text="Calendar").click()
+                page.get_by_text("Import calendar (.ics)").click()
+                calendar = b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270112\nDTEND;VALUE=DATE:20270114\nSUMMARY:Example break\nEND:VEVENT\nEND:VCALENDAR"
+                page.get_by_label("Calendar file").set_input_files({
+                    "name":"example.ics","mimeType":"text/calendar","buffer":calendar})
+                page.get_by_text("Use snapshot").click()
+                selected = page.locator(".week .selected .block.fixed")
+                selected.get_by_text("All day · Read only").wait_for()
+                check("all-day snapshot is read only",selected.evaluate("e=>e.tagName==='DIV'"))
+                page.get_by_role("button",name="Next day").click()
+                selected.get_by_text("All day · Read only").wait_for()
+                page.get_by_role("button",name="Next day").click()
+                check("all-day end excluded",selected.count()==0)
+                page.reload()
+                page.locator("aside").get_by_text("All day · Read only").wait_for()
+                check("import stays out of sync rows",saved(page)["rows"]==[task("kept")])
+                check("all-day layout fits",page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
             with app([],width,now=morning) as page:
                 page.get_by_text("Add task",exact=True).click()
                 page.locator("[name=title]").fill("Example")

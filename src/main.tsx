@@ -20,7 +20,7 @@ import { deadlineTarget } from "./reminders/target.ts";
 import { taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
-import { parseCalendar, type Snapshot } from "./import.ts";
+import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
 import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { ServerReply } from "./ServerReply.tsx";
@@ -494,7 +494,7 @@ function App() {
                 {calendar
                   .filter(
                     (t) =>
-                      t.event && t.plannedAt && dayKey(t.plannedAt) === today,
+                      t.event && occursOn(t, today),
                   )
                   .sort(order)
                   .map(block)}
@@ -548,7 +548,7 @@ function App() {
                       <small>Due {timeKey(t.dueAt!)}</small>{t.title}
                     </button>)}
                   {calendar
-                    .filter((t) => t.plannedAt && dayKey(t.plannedAt) === d)
+                    .filter((t) => occursOn(t, d))
                     .sort(order)
                     .map(block)}
                 </div>
@@ -561,8 +561,8 @@ function App() {
             <DeadlineExport rows={rows} now={now}/>
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
-              <p>Local snapshot of event starts only. Import again to refresh.
-                Recurring, all-day and unsupported times are skipped.</p>
+              <p>Local snapshot of all-day events and timed starts. Import again to refresh.
+                Recurring events and unsupported times are skipped.</p>
               <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
                 onChange={async e => {
                   const input = e.currentTarget;
@@ -759,13 +759,14 @@ function App() {
       </dialog>
     </>
   );
-  function order(a: Entry, b: Entry) {
+  function order(a: CalendarEntry, b: CalendarEntry) {
+    if (!a.plannedAt || !b.plannedAt) return Number(!!a.plannedAt) - Number(!!b.plannedAt);
     return a.plannedAt!.localeCompare(b.plannedAt!);
   }
-  function block(t: Entry) {
+  function block(t: CalendarEntry) {
     if (t.id.startsWith("import:")) return (
       <div className="block fixed" key={t.id}>
-        <small>{timeKey(t.plannedAt!)} · Read only</small>{t.title}
+        <small>{t.allDay ? "All day" : timeKey(t.plannedAt!)} · Read only</small>{t.title}
       </div>
     );
     return (

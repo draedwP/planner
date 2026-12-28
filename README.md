@@ -10,7 +10,7 @@ For offline startup and optional private sync follow [the server guide](docs/pri
 
 A title is enough to create a task. Expand **Area and estimate** to add a short label and an estimated number of minutes. These appear on Today and Tasks. Each recurring occurrence can be edited separately. Estimates leave focus timers and deadlines unchanged.
 
-Today recommends up to three tasks. Calendar accepts read-only snapshots of timed events.
+Today recommends up to three tasks. Calendar accepts read-only snapshots of timed starts and all-day events. Multi-day events appear on each covered date, excluding the iCalendar end date. Imported events stay on the device. Refresh by importing a new file. Recurring calendar events are skipped.
 Reminders run while the app is open. Check-ins use a manual ChatGPT copy and paste step.
 ChatGPT scheduling is separate. See [optional deadline push](docs/reminders.md) for closed-app alerts.
 
