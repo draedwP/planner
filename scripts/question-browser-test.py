@@ -93,7 +93,7 @@ with sync_playwright() as pw:
                     source.get_by_text("Auto-sync this session",exact=True).click()
                     source.get_by_text("Stop auto-sync",exact=True).wait_for()
                 context.set_offline(True)
-                source.wait_for_function("!navigator.onLine")
+                source.wait_for_function("() => !navigator.onLine")
                 confirm.wait_for(state="detached")
                 assert source_field.input_value()==token+" DONE"
                 assert source.get_by_text("Review server reply",exact=True).is_disabled()
@@ -193,7 +193,7 @@ with sync_playwright() as pw:
                 click("Check saved result")
                 assert uploads==[1]
             page.get_by_text("Verified on the server").wait_for()
-            page.wait_for_function("JSON.parse(localStorage['daymark.local.1']).rows[0].revision === 2")
+            page.wait_for_function("() => JSON.parse(localStorage['daymark.local.1']).rows[0].revision === 2")
             if lost:
                 observer.get_by_text("Check-in awaiting verification",exact=True).wait_for(state="detached")
                 observer.close()
@@ -217,7 +217,7 @@ with sync_playwright() as pw:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if not lost:
                 context.set_offline(False)
-                source.wait_for_function("navigator.onLine")
+                source.wait_for_function("() => navigator.onLine")
                 if width==390:
                     source.get_by_text("Review server reply",exact=True).click()
                     source.get_by_text("This server check-in has changed",exact=False).wait_for()
@@ -228,9 +228,9 @@ with sync_playwright() as pw:
                     source.get_by_text("Server temporarily unavailable",exact=False).wait_for()
                     assert not confirm.count()
                     retry.click()
-                    source.wait_for_function("document.activeElement.id==='today-title'")
+                    source.wait_for_function("() => document.activeElement.id==='today-title'")
                 source.get_by_text("Check-in confirmed on the server",exact=True).wait_for()
-                source.wait_for_function("""document.querySelector('[aria-label="Server check-in reply"]').value === ''""")
+                source.wait_for_function("""() => document.querySelector('[aria-label="Server check-in reply"]').value === ''""")
                 assert not confirm.count()
                 assert not source.evaluate("localStorage.getItem('daymark.pending.1')")
                 assert source.evaluate("JSON.parse(localStorage['daymark.local.1']).rows[0]")==row

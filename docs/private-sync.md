@@ -92,3 +92,9 @@ which to use. After an interrupted save, sync to check what reached the server.
 DAYMARK_MORNING and DAYMARK_EVENING set the initial database values only.
 Restarting retains the saved times. The schedule revision is independent of task
 versions. Changing the schedule does not send a ChatGPT message.
+
+## Browser protections
+
+The server tells browsers to load only Daymark's own files, contact only this server and
+refuse to show Daymark inside another page. Keep these response headers when adding a
+reverse proxy. `python scripts/headers-test.py` checks them after a build.

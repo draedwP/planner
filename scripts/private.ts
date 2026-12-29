@@ -57,6 +57,9 @@ createServer(async (req,res) => {
   const fail = (status:number) => { res.writeHead(status); res.end(); };
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
+  // The page holds the sync key while open. Allow only its own files and server, and no framing.
+  res.setHeader("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  res.setHeader("Referrer-Policy","no-referrer");
   try {
     const status = req.url === "/api/question/status";
     const ownerCard = req.url === "/api/question/current";
