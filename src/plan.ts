@@ -6,7 +6,10 @@ export type Entry = Task & {
   moves: number;
   area?: string;
   estimateMinutes?: number;
+  deleted?: true; // Kept as an empty, completed row so other devices learn about the deletion.
 };
+
+const removedTitle = "Deleted";
 
 export function validateDetails({area,estimateMinutes,event}: Entry) {
   if (event && (area !== undefined || estimateMinutes !== undefined))
@@ -16,6 +19,11 @@ export function validateDetails({area,estimateMinutes,event}: Entry) {
     throw Error("Use up to 60 characters for the area.");
   if (estimateMinutes !== undefined && (!Number.isSafeInteger(estimateMinutes) || estimateMinutes < 1))
     throw Error("Enter a positive whole number of minutes.");
+}
+
+export function validateRemoval(t: Entry) {
+  if (t.deleted !== undefined && (t.deleted !== true || !t.done || t.title !== removedTitle || t.dueAt || t.nextStep))
+    throw Error("Invalid deleted item.");
 }
 
 export function taskDetails(task: Entry) {
@@ -69,4 +77,34 @@ export function save(rows: Entry[], input: Entry) {
     moves: input.moves + Number(!!moved),
   };
   return old ? rows.map((t) => (t === old ? next : t)) : [...rows, next];
+}
+
+// The item itself and, for a repeating task, its later open occurrences.
+export function seriesFrom(rows: Entry[], item: Entry) {
+  const index = (t: Entry) => t.id === series(t) ? 0 : Number(t.id.slice(series(t).length + 1));
+  return rows.filter((t) => t.id === item.id || (!item.event && !t.event && !t.done &&
+    series(t) === series(item) && index(t) > index(item)));
+}
+
+// Deletes all of the given items or none. They must still look the way the user saw them.
+export function remove(rows: Entry[], items: Entry[]) {
+  const seen = new Map(items.map((t) => [t.id, JSON.stringify(t)]));
+  const found = rows.filter((t) => seen.has(t.id));
+  if (found.length !== seen.size || found.some((t) => t.deleted || JSON.stringify(t) !== seen.get(t.id)))
+    throw Error("This changed since you opened it. Close it and check the latest version.");
+  return rows.map((t): Entry => !seen.has(t.id) ? t : {
+    id: t.id, title: removedTitle, nextStep: null, revision: t.revision + 1,
+    plannedAt: t.event ? t.plannedAt : null, dueAt: null, done: true, moves: 0, event: t.event, deleted: true,
+  });
+}
+
+// Undo. Each item must still be in the state that deleting it left behind.
+export function restore(rows: Entry[], items: Entry[]) {
+  const original = new Map(items.map((t) => [t.id, t]));
+  const found = rows.filter((t) => t.deleted && t.revision === (original.get(t.id)?.revision ?? NaN) + 1);
+  if (found.length !== original.size) throw Error("These items changed since you deleted them.");
+  return rows.map((t) => {
+    const old = original.get(t.id);
+    return old ? { ...old, revision: t.revision + 1 } : t;
+  });
 }

@@ -1,4 +1,4 @@
-import { validateDetails, type Entry } from "./plan.ts";
+import { validateDetails, validateRemoval, type Entry } from "./plan.ts";
 import { dayKey } from "./calendar.ts";
 
 export type SharedTimes = { morning:string; evening:string; revision:number };
@@ -37,6 +37,7 @@ export function checked(value: unknown): Entry[] {
         !Number.isSafeInteger(t.revision) || t.revision < 1 ||
         !Number.isSafeInteger(t.moves) || t.moves < 0) throw Error("Invalid task");
     validateDetails(t);
+    validateRemoval(t);
     ids.add(t.id);
     for (const time of [t.plannedAt, t.dueAt]) {
       if (time === null) continue;
@@ -104,7 +105,9 @@ export function rejoin(base: Entry[], local: Entry[], remote: Entry[]) {
     const newer = row.revision > other.revision;
     if (newer) result.set(row.id, row);
     else if (other.revision > row.revision && equal(row, prior.get(row.id))) continue;
-    const copy = copied(newer ? other : row);
+    const lost = newer ? other : row;
+    if (lost.deleted) continue; // A deletion holds nothing to review.
+    const copy = copied(lost);
     if (!result.has(copy.id)) result.set(copy.id, copy);
   }
   return [...result.values()];
@@ -123,7 +126,7 @@ export function reconcile(base: Entry[], local: Entry[], remote: Entry[], sent: 
   for (const row of checked(local)) {
     const other = result.get(row.id);
     if (!other || equal(other, prior.get(row.id)) || own.has(JSON.stringify(other))) result.set(row.id, row);
-    else if (!equal(row, other) && !equal(row, prior.get(row.id))) {
+    else if (!row.deleted && !equal(row, other) && !equal(row, prior.get(row.id))) {
       const copy = copied(row);
       if (!result.has(copy.id)) result.set(copy.id, copy);
     }

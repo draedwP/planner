@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Check,
   Play,
+  Trash2,
   X,
   Flag,
   LockKeyhole,
@@ -17,7 +18,7 @@ import {
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
 import { deadlineTarget } from "./reminders/target.ts";
-import { taskDetails, todayPlan, type Entry } from "./plan.ts";
+import { remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
@@ -153,7 +154,7 @@ function App() {
         });
         setFailure(null);
         if (activate) enable(true);
-        report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
+        report("Verified " + synced.filter(t => !t.deleted).length + " items at " + timeKey(new Date().toISOString()));
       });
       return true;
     } catch (e) {
@@ -191,7 +192,9 @@ function App() {
     return () => clearTimeout(timeout);
   }, [automatic, dirty, data.rows]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { rows, timer, snapshot } = data;
+  const { timer, snapshot } = data;
+  const rows = data.rows.filter(t => !t.deleted);
+  const [deleted, offerUndo] = useState<Entry[]>([]);
   const calendar = snapshot ? rows.concat(snapshot.events) : rows;
   const [preview, stage] = useState<Snapshot | null>(null);
   function replaceSnapshot(next?: Snapshot) {
@@ -319,8 +322,10 @@ function App() {
         open((current) => (current === edit ? null : current));
         tick(Date.now());
       });
+      return true;
     } catch (e) {
       warn(e instanceof Error ? e.message : "Could not save on this device.");
+      return false;
     }
   }
   function update(item: Entry, interval = 0, count = 1) {
@@ -329,6 +334,19 @@ function App() {
       rows: repeat(d.rows, item, interval, count),
       timer: item.done && d.timer?.id === item.id ? null : d.timer,
     }));
+  }
+  // Match the item as shown in the editor, so a newer version is never deleted unseen.
+  async function discard(item: Entry, later = false) {
+    const items = (later ? seriesFrom(rows, item) : [item]).map(t => t.id === item.id ? item : t);
+    if (!await change((d) => ({
+      ...d,
+      rows: remove(d.rows, items),
+      timer: items.some(t => t.id === d.timer?.id) ? null : d.timer,
+    }))) return;
+    offerUndo(items);
+  }
+  async function undo() {
+    if (await change((d) => ({ ...d, rows: restore(d.rows, deleted) }))) offerUndo([]);
   }
   function focus(minutes: number) {
     change((d) => {
@@ -443,6 +461,11 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
+        {!edit && deleted.length > 0 && <div className="undo" role="status">
+          <span>{deleted.length > 1 ? "Deleted " + deleted.length + " items" : "Deleted “" + deleted[0].title + "”"}</span>
+          <button onClick={undo}>Undo</button>
+          <button aria-label="Dismiss undo" onClick={() => offerUndo([])}><X size={17} /></button>
+        </div>}
         <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>answeredSlot(read())}/>
         {page === "Today" && (
           <div className="grid">
@@ -766,7 +789,7 @@ function App() {
             <PushSettings key={data.shared?.revision} access={access}/>
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
-          {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
+          {!automatic && <small>{!data.synced ? "Saved locally" : !dirty ? "Local copy · manual sync" : "Local changes pending"}</small>}
           {data.verifiedAt && <small>Last verified sync · {local(data.verifiedAt)} Tallinn</small>}
           {!online && <small role="status">Offline · {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
           {failure && <div role="status">
@@ -883,6 +906,15 @@ function App() {
             )}
             {error && <p role="alert">{error}</p>}
             <button className="primary">Save</button>
+            {edit.revision > 0 && <div className="actions delete">
+              <button type="button" onClick={() => discard(edit)}>
+                <Trash2 size={16} />
+                Delete {edit.event ? "event" : "task"}
+              </button>
+              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => discard(edit, true)}>
+                Delete this and {seriesFrom(rows, edit).length - 1} later
+              </button>}
+            </div>}
           </form>
         )}
       </dialog>
