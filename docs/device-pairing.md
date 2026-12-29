@@ -23,3 +23,10 @@ keep the server bound to a trusted private origin.
 This protects access in transit and at the server boundary. The current server
 still has to decrypt rows to perform conflict checks, so it is not end-to-end
 zero-knowledge encryption. Add disk encryption and private backups on the host.
+
+For protection against a copied SQLite file, set `DAYMARK_DATA_KEY` to a separate
+random 32-byte lowercase hex value. Planner rows are then stored as authenticated
+AES-256-GCM ciphertext and are decrypted only in the server process after a
+successful request. The key must remain stable and backed up privately; changing
+or losing it makes existing encrypted rows unreadable. This is at-rest
+encryption, not zero-knowledge sync encryption.
