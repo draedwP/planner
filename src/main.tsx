@@ -21,13 +21,13 @@ import { taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
-import { exchange, reconcile } from "./sync.ts";
+import { exchange, reconcile, publishTimes, type SharedTimes } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { readPending, pendingKey } from "./pending.ts";
 import { ServerReply } from "./ServerReply.tsx";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -100,6 +100,32 @@ function App() {
   const [automatic, enable] = useState(false);
   const access = useRef<HTMLInputElement>(null);
   const running = useRef(false);
+  const [sharing, setSharing] = useState(false);
+  const [timeNote, notifyTimes] = useState("");
+  async function shareTimes() {
+    const token = access.current?.value;
+    if (!token || !data.shared) return notifyTimes("Enter your private sync key and sync first.");
+    const morning = data.morning ?? "08:30";
+    const evening = data.evening ?? "20:30";
+    setSharing(true);
+    notifyTimes("");
+    try {
+      const shared = await publishTimes(token,{morning,evening,revision:data.shared.revision});
+      await navigator.locks.request(key,()=>{
+        const d = read();
+        if ((d.shared?.revision ?? -1)>shared.revision)
+          throw Error("Another device changed the times. Sync to review.");
+        const follow = (d.morning ?? "08:30")===morning && (d.evening ?? "20:30")===evening;
+        const next = {...d,shared,follow};
+        localStorage.setItem(key,JSON.stringify(next));
+        set(next);
+        notifyTimes("Verified shared times · "+morning+" and "+evening+".");
+      });
+    } catch (error) {
+      notifyTimes(error instanceof Error && error.name==="Error" ? error.message :
+        "Sharing interrupted. Local times kept. Sync before retrying.");
+    } finally { setSharing(false); }
+  }
   const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
   async function sync(token: string, activate = false) {
     if (running.current) return;
@@ -110,15 +136,18 @@ function App() {
       await navigator.locks.request(key + ".sync", async () => {
         const start = read();
         let confirmed: string[] = [];
+        let incoming:SharedTimes|undefined;
         const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
           navigator.locks.request(key, () => {
             localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
-          }), slots => { confirmed = slots; });
+          }), (slots,times) => { confirmed = slots; incoming = times; });
         await navigator.locks.request(key, () => {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
           const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
-          const next = { ...d, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
+          const shared = incoming && d.shared && incoming.revision<d.shared.revision ? d.shared : incoming;
+          const schedule = d.follow && shared ? {morning:shared.morning,evening:shared.evening} : {};
+          const next = { ...d, ...schedule, shared, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
           localStorage.setItem(key, JSON.stringify(next));
           set(next);
         });
@@ -625,21 +654,38 @@ function App() {
         <footer>
           <details>
             <summary>Check-in times · Tallinn</summary>
-            <p>These times control when questions appear on Today on this device.</p>
+            <p>{data.follow && data.shared ? "Following the private server. Saving a local time stops following." :
+              "Save times on this device first. Sharing is optional."}</p>
             <form key={[data.morning,data.evening].join("/")} onSubmit={e=>{
               e.preventDefault();
               const fields = new FormData(e.currentTarget);
               const morning = String(fields.get("morning"));
               const evening = String(fields.get("evening"));
+              notifyTimes("");
               change(d=>{
                 if (morning >= evening) throw Error("Morning must come before evening.");
-                return {...d,morning,evening};
+                return {...d,morning,evening,follow:false};
               });
             }}>
               <label>Morning<input type="time" required name="morning" defaultValue={data.morning ?? "08:30"}/></label>
               <label>Evening<input type="time" required name="evening" defaultValue={data.evening ?? "20:30"}/></label>
-              <button>Save times</button>
+              <button disabled={sharing}>Save times</button>
             </form>
+            {data.shared && <>
+              <p>Server · {data.shared.morning} and {data.shared.evening}. Shared times control server questions and enabled check-in alerts.</p>
+              {!data.follow && <button disabled={sharing || busy} onClick={()=>{
+                notifyTimes("");
+                void change(d=>{
+                  if (!d.shared || d.shared.revision!==data.shared?.revision)
+                    throw Error("Shared times changed. Sync and compare again.");
+                  return {...d,follow:true,morning:d.shared.morning,evening:d.shared.evening};
+                });
+              }}>Follow server times</button>}
+              {!data.follow && <button disabled={sharing || busy || !online} onClick={shareTimes}>
+                Share saved times · {data.morning ?? "08:30"} and {data.evening ?? "20:30"}
+              </button>}
+            </>}
+            <p role="status">{timeNote}</p>
           </details>
           {receipt && <small role="status">Check-in awaiting verification</small>}
           <details>
@@ -675,7 +721,7 @@ function App() {
               await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
             }}/>
             <p role="status">{syncStatus}</p>
-            <PushSettings access={access}/>
+            <PushSettings key={data.shared?.revision} access={access}/>
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
           {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}

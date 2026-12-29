@@ -61,3 +61,20 @@ reply in memory only. Before submitting a confirmation it saves one opaque
 receipt, a fingerprint of the expected result and the creation time locally.
 Verification or discard removes the record. After 24 hours it is ignored.
 If the receipt is unavailable, sync and inspect the task before retrying.
+
+## Share morning and evening times
+
+Sync once, then open **Check-in times · Tallinn**. Set morning and evening,
+choose **Save times**, and review the times on **Share saved times** before
+pressing it. This updates server questions and any enabled daily push reminders
+and makes this device follow the shared schedule. Sharing never enables alerts.
+
+On another device, sync and choose **Follow server times**. Subsequent syncs
+apply changes to Today and local reminders. Saving local times stops following.
+Devices keep their own times until you opt in. If two devices change the shared
+times, the second save is refused. Sync again, compare both schedules and decide
+which to use. After an interrupted save, sync to check what reached the server.
+
+DAYMARK_MORNING and DAYMARK_EVENING set the initial database values only.
+Restarting retains the saved times. The schedule revision is independent of task
+versions. Changing the schedule does not send a ChatGPT message.

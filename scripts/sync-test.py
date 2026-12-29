@@ -43,6 +43,36 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         a.get_by_text("Save",exact=True).click()
         sync(a,0)
         sync(b,1)
+        for device in (a,b):
+            device.get_by_text("Check-in times · Tallinn",exact=True).click()
+            device.get_by_text("Server · 08:30 and 20:30",exact=False).wait_for()
+        def save_times(device, morning, evening):
+            device.locator("[name=morning]").fill(morning)
+            device.locator("[name=evening]").fill(evening)
+            device.get_by_text("Save times",exact=True).click()
+            device.get_by_text("Share saved times · "+morning+" and "+evening,exact=True).wait_for()
+        save_times(a,"07:15","19:45")
+        a.get_by_text("Share saved times · 07:15 and 19:45",exact=True).click()
+        a.get_by_text("Verified shared times",exact=False).wait_for()
+        save_times(b,"09:00","21:00")
+        b.get_by_text("Share saved times · 09:00 and 21:00",exact=True).click()
+        b.get_by_text("Another device changed the times",exact=False).wait_for()
+        sync(b,1)
+        b.get_by_text("Server · 07:15 and 19:45",exact=False).wait_for()
+        assert b.locator("[name=morning]").input_value()=="09:00"
+        b.get_by_text("Follow server times",exact=True).click()
+        b.get_by_text("Following the private server",exact=False).wait_for()
+        assert b.locator("[name=morning]").input_value()=="07:15"
+        save_times(a,"07:30","20:15")
+        a.get_by_text("Share saved times · 07:30 and 20:15",exact=True).click()
+        a.get_by_text("Verified shared times · 07:30",exact=False).wait_for()
+        sync(b,1)
+        b.get_by_text("Server · 07:30 and 20:15",exact=False).wait_for()
+        for device in (a,b):
+            assert device.locator("[name=evening]").input_value()=="20:15"
+            assert device.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            device.get_by_text("Check-in times · Tallinn",exact=True).click()
+        print("Shared times, stale edit protection, local override and following passed")
         assert b.request.put(api, headers=headers, data={"version":0,"rows":[]}).status == 409
         b.context.set_offline(True)
         b.get_by_role("button", name="Practice", exact=True).click()
@@ -146,6 +176,28 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert a.get_by_text("Local changes pending",exact=False).count()==0
         print("Lost upload receipt reconciled after reload without another write")
         print("Session start, edit push, focus pull, reconnect, stop and reload passed")
+        a.get_by_text("Check-in times · Tallinn",exact=True).click()
+        save_times(a,"08:05","20:05")
+        def drop_time_response(route):
+            assert route.fetch().ok
+            route.abort()
+        a.route("**/api/schedule",drop_time_response,times=1)
+        a.get_by_text("Share saved times · 08:05 and 20:05",exact=True).click()
+        a.get_by_text("Sharing interrupted",exact=False).wait_for()
+        server.terminate()
+        server.wait()
+        server = subprocess.Popen(["node","scripts/private.ts"],env=env)
+        for _ in range(100):
+            assert server.poll() is None
+            try:
+                with socket.create_connection(("127.0.0.1",4197),timeout=.2):
+                    break
+            except OSError:
+                time.sleep(.1)
+        sync(a,after_upload["version"])
+        a.get_by_text("Server · 08:05 and 20:05",exact=False).wait_for()
+        assert a.request.get(api,headers=headers).json()["shared"]["revision"]==3
+        print("Lost schedule response recovered after server restart without a second write")
         browser.close()
     finally:
         server.terminate()

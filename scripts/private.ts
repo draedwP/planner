@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
 import { dayKey } from "../src/calendar.ts";
 import { answer } from "../src/daily.ts";
-import { checked } from "../src/sync.ts";
+import { checked, checkedTimes } from "../src/sync.ts";
 
 const key = process.env.DAYMARK_KEY;
 if (!key || !/^[a-f0-9]{64}$/.test(key)) throw Error("Set DAYMARK_KEY to 32 random bytes in lowercase hex.");
@@ -19,6 +19,12 @@ const times = schedule(process.env.DAYMARK_MORNING, process.env.DAYMARK_EVENING)
 process.umask(0o077);
 const db = new DatabaseSync(process.env.DAYMARK_DB || "daymark.sqlite");
 db.exec("CREATE TABLE IF NOT EXISTS planner (id INTEGER PRIMARY KEY, version INTEGER, rows TEXT); INSERT OR IGNORE INTO planner VALUES(1,0,'[]')");
+db.exec("CREATE TABLE IF NOT EXISTS schedule (id INTEGER PRIMARY KEY, morning TEXT, evening TEXT, revision INTEGER)");
+db.prepare("INSERT OR IGNORE INTO schedule VALUES(1,?,?,0)").run(times.morning,times.evening);
+const readTimes = db.prepare("SELECT morning,evening,revision FROM schedule WHERE id=1");
+const writeTimes = db.prepare("UPDATE schedule SET morning=?,evening=?,revision=revision+1 WHERE id=1 AND revision=?");
+const initial = checkedTimes(readTimes.get());
+Object.assign(times,schedule(initial.morning,initial.evening));
 const read = db.prepare("SELECT version, rows FROM planner WHERE id=1");
 const write = db.prepare("UPDATE planner SET version=version+1,rows=? WHERE id=1 AND version=? RETURNING version,rows");
 db.exec("CREATE TABLE IF NOT EXISTS answered_slots (slot TEXT PRIMARY KEY)");
@@ -113,7 +119,8 @@ createServer(async (req,res) => {
     }
     const checkIn = req.url === "/api/check-in";
     const device = req.url === "/api/push";
-    if (!device && !checkIn && req.url !== "/api/tasks") {
+    const timing = req.url === "/api/schedule";
+    if (!timing && !device && !checkIn && req.url !== "/api/tasks") {
       const file = req.url === "/" ? "index.html" : req.url!.slice(1);
       const type = types[extname(file) as keyof typeof types];
       if (!files.has(file) || !type || req.method !== "GET") return fail(404);
@@ -123,6 +130,25 @@ createServer(async (req,res) => {
     }
     const token = Buffer.from(req.headers.authorization || "");
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) return fail(401);
+    if (timing) {
+      if (req.method!=="PUT") return fail(405);
+      const parts = [];
+      let bytes = 0;
+      for await (const chunk of req) {
+        bytes += chunk.length;
+        if (bytes>512) return fail(413);
+        parts.push(chunk);
+      }
+      const {morning,evening,revision} = checkedTimes(JSON.parse(Buffer.concat(parts).toString()));
+      if (!writeTimes.run(morning,evening,revision).changes) return fail(409);
+      const saved = checkedTimes(readTimes.get());
+      if (saved.morning!==morning || saved.evening!==evening || saved.revision!==revision+1) return fail(409);
+      // The push runner and question endpoint both reference this object.
+      Object.assign(times,{morning,evening});
+      res.setHeader("Content-Type","application/json");
+      res.end(JSON.stringify(saved));
+      return;
+    }
     if (device) {
       if (!push) return fail(503);
       if (req.method === "GET") {
@@ -194,6 +220,6 @@ createServer(async (req,res) => {
     const day = dayKey(new Date().toISOString());
     const confirmed = [day+" Morning",day+" Evening"].filter(slot=>answered.get(slot));
     res.end(JSON.stringify({version:result.version,rows:JSON.parse(String(result.rows)),
-      confirmed:confirmed.length ? confirmed : undefined}));
+      shared:readTimes.get(),confirmed:confirmed.length ? confirmed : undefined}));
   } catch { fail(400); }
 }).listen(Number(process.env.PORT || 4188),"127.0.0.1");

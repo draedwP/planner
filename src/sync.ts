@@ -1,6 +1,31 @@
 import { validateDetails, type Entry } from "./plan.ts";
 import { dayKey } from "./calendar.ts";
 
+export type SharedTimes = { morning:string; evening:string; revision:number };
+
+export function checkedTimes(value:unknown):SharedTimes {
+  const {morning, evening, revision} = (value ?? {}) as SharedTimes;
+  const valid = (t:string)=>typeof t==="string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
+  if (!valid(morning) || !valid(evening) || morning>=evening ||
+      !Number.isSafeInteger(revision) || revision<0 || revision>=Number.MAX_SAFE_INTEGER)
+    throw Error("Invalid shared check-in times");
+  return {morning,evening,revision};
+}
+
+export async function publishTimes(token:string, times:SharedTimes) {
+  const response = await fetch("/api/schedule",{
+    method:"PUT", redirect:"error", cache:"no-store", signal:AbortSignal.timeout(6000),
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify(checkedTimes(times)),
+  });
+  if (response.status===409) throw Error("Another device changed the times. Sync and compare before sharing again.");
+  if (!response.ok) throw Error("Check the server and access key, then sync to verify the times.");
+  const saved = checkedTimes(await response.json());
+  if (saved.morning!==times.morning || saved.evening!==times.evening || saved.revision!==times.revision+1)
+    throw Error("Could not verify the shared times. Sync to check.");
+  return saved;
+}
+
 export function checked(value: unknown): Entry[] {
   if (!Array.isArray(value)) throw Error("Invalid task list");
   const ids = new Set<string>();
@@ -71,7 +96,7 @@ export function reconcile(base: Entry[], local: Entry[], remote: Entry[], sent: 
 // remember must save its rows before the upload starts. Pass them back as sent on the next try.
 export async function exchange(token: string, base: Entry[], local: Entry[],
     sent: Entry[] = [], remember: (sent: Entry[]) => Promise<void> = async () => {},
-    onConfirmed?: (slots: string[]) => void) {
+    onConfirmed?: (slots: string[], shared?:SharedTimes) => void) {
   async function request(body?: string) {
     const response = await fetch("/api/tasks", {
       method: body ? "PUT" : "GET", body, redirect: "error", cache: "no-store",
@@ -85,19 +110,19 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
     if (!response.ok) pause("Sync unavailable. Check the server and access key.");
     const bodyText = await response.text().catch(() => retry("Connection interrupted. Local edits kept."));
     try {
-      const { version, rows, confirmed = [] } = JSON.parse(bodyText);
+      const { version, rows, confirmed = [], shared } = JSON.parse(bodyText);
       if (!Array.isArray(confirmed) || confirmed.length > 2 || confirmed.some(slot =>
         typeof slot !== "string" || !/^\d{4}-\d{2}-\d{2} (Morning|Evening)$/.test(slot)))
         throw Error("Invalid check-in status");
       if (!Number.isSafeInteger(version) || version < 0) throw Error("Invalid sync response");
-      return { version, rows: checked(rows), confirmed };
+      return { version, rows: checked(rows), confirmed, shared:shared===undefined ? undefined : checkedTimes(shared) };
     } catch (error) {
       if (error instanceof SyntaxError) pause("Invalid server response. Sync paused.");
       pause(error instanceof Error ? error.message : "Invalid sync response");
     }
   }
   const server = await request();
-  let confirmed = server.confirmed;
+  let {confirmed,shared} = server;
   const rows = reconcile(base, local, server.rows, sent);
   if (!equal(rows, server.rows)) {
     const known = new Set([...base, ...sent].map(row => JSON.stringify(row)));
@@ -110,7 +135,8 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
     if (!equal(saved.rows, rows) || saved.version !== server.version + 1)
       pause("Could not verify sync. Sync paused.");
     confirmed = saved.confirmed;
+    shared = saved.shared;
   }
-  onConfirmed?.(confirmed);
+  onConfirmed?.(confirmed,shared);
   return rows;
 }

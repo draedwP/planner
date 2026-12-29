@@ -121,3 +121,15 @@ test("invalid remote content pauses sync before any upload",async t=>{
   await assert.rejects(exchange("key",[],[edited]),{name:"SyncPaused"});
   assert.equal(calls,1);
 });
+
+test("sync validates the shared schedule before exposing it",async t=>{
+  const shared = {morning:"07:30",evening:"20:15",revision:1};
+  const seen:unknown[] = [];
+  t.mock.method(globalThis,"fetch",async ()=>Response.json({version:1,rows:[row],shared}));
+  const run = ()=>exchange("key",[row],[row],[],undefined,(_,times)=>seen.push(times));
+  await run();
+  assert.deepEqual(seen,[shared]);
+  shared.morning = "21:30";
+  await assert.rejects(run(),{name:"SyncPaused"});
+  assert.equal(seen.length,1);
+});

@@ -42,10 +42,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Fixture, directory="dist")) a
         page.locator(".hero").get_by_text("Offline example", exact=True).wait_for()
         page.get_by_text("Check-in times · Tallinn").click()
         page.locator("[name=morning]").fill("10:00")
-        page.get_by_text("Save times").click()
+        page.get_by_role("button",name="Save times",exact=True).click()
         page.locator("aside select").wait_for(state="hidden")
         page.locator("[name=morning]").fill("08:30")
-        page.get_by_text("Save times").click()
+        page.get_by_role("button",name="Save times",exact=True).click()
         page.get_by_text("Check in with ChatGPT").click()
         prompt = page.get_by_label("Question for ChatGPT").input_value()
         assert "Offline example" not in prompt

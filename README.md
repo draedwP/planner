@@ -28,7 +28,7 @@ No AI API keys, auto-merge, deployment jobs or scheduled agent calls are used by
 
 ### Optional private question bridge
 
-Set DAYMARK_QUESTION_KEY on the private server to an independent random 32-byte lowercase hex secret. Leave it unset to disable the route. DAYMARK_MORNING and DAYMARK_EVENING default to 08:30 and 20:30 Tallinn time. Match them manually to the device settings.
+Set DAYMARK_QUESTION_KEY on the private server to an independent random 32-byte lowercase hex secret. Leave it unset to disable the route. DAYMARK_MORNING and DAYMARK_EVENING initialize the private database schedule (08:30 and 20:30 Tallinn time by default). After syncing, use Check-in times to share a schedule or follow the server on another device.
 
 A trusted local scheduler can GET /api/question with the question bearer key. It receives 204 before morning or without an eligible task, otherwise JSON containing only a generic prompt and opaque reply token. Polling reveals task availability. Deduplicate deliveries by Tallinn date and period. Only the prompt is intended for ChatGPT. Keep both keys out of chat.
 

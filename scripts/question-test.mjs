@@ -21,6 +21,8 @@ try {
   for(const path of ["tasks","push","check-in"])
     assert.equal((await api(path,reader)).status,401);
   assert.equal((await api("question",reader,"POST","DONE")).status,401);
+  const shared = {morning:"00:00",evening:"20:30",revision:0};
+  assert.deepEqual((await (await api("tasks",owner)).json()).shared,shared);
   const rows = [{id:"fixture",revision:1,title:"Private fixture",event:false,done:false,
     nextStep:null,dueAt:null,plannedAt:null,moves:0}];
   assert.equal((await api("tasks",owner,"PUT",JSON.stringify({version:0,rows}))).status,200);
@@ -30,14 +32,14 @@ try {
   const reply = body.prompt.match(/[a-f0-9]{32} DONE/)[0];
   const {change:preview,receipt} = await (await api("question",owner,"POST",reply)).json();
   assert.deepEqual(preview,{id:"fixture",expectedRevision:1,kind:"complete"});
-  assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows});
+  assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows,shared});
   const save = (key=owner,change=preview) => api("question",key,"PUT",JSON.stringify({change,receipt}));
   const verify = (key=owner, value=receipt) => api("question/status",key,"POST",value);
   assert.equal((await verify(reader)).status,401);
   assert.equal((await verify()).status,404);
   assert.equal((await save(reader)).status,401);
   assert.equal((await save(owner,{...preview,kind:"progress",nextStep:"Edit"})).status,409);
-  assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows});
+  assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows,shared});
   assert.equal((await save()).status,200);
   assert.equal((await save()).status,409);
   assert.equal((await api("question",owner,"POST",reply)).status,409);
@@ -61,5 +63,16 @@ try {
   saved.rows[0].title = "Later edit";
   assert.equal((await api("tasks",owner,"PUT",JSON.stringify({...saved,version:3}))).status,200);
   assert.equal((await verify()).status,409);
+  const update = (key,fields) => api("schedule",key,"PUT",JSON.stringify(fields));
+  const later = {morning:"09:15",evening:"21:30",revision:0};
+  assert.equal((await update(reader,later)).status,401);
+  for (const morning of ["24:00","21:30","7:00",null,42])
+    assert.equal((await update(owner,{...later,morning})).status,400);
+  assert.deepEqual(await (await update(owner,later)).json(),{...later,revision:1});
+  assert.equal((await update(owner,shared)).status,409);
+  const after = await (await api("tasks",owner)).json();
+  assert.deepEqual(after.shared,{...later,revision:1});
+  assert.equal(after.version,4);
+  console.log("Shared check-in times, permissions and stale updates passed");
   console.log("Scoped question and owner confirmation passed");
 } finally { child.kill(); }

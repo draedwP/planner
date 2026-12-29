@@ -77,8 +77,8 @@ After checking push setup, select **Include daily check-ins** before enabling
 deadline push. To keep only deadlines, clear the checkbox and enable again.
 Existing subscriptions remain deadline-only until you opt in.
 
-The displayed times come from DAYMARK_MORNING and DAYMARK_EVENING on the
-server (08:30 and 20:30 Tallinn time by default). A generic reminder can be
+The displayed times follow the shared schedule in the private database. The
+initial defaults are 08:30 and 20:30 Tallinn time. A generic reminder can be
 sent during the next five minutes if a synced task is eligible and the server
 has no confirmed answer for that period. Open tabs skip locally answered check-ins
 and periods without a main task. Local and push notifications share a tag
