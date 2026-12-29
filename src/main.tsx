@@ -23,6 +23,7 @@ import "./style.css";
 import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
 import { exchange, reconcile } from "./sync.ts";
 import { answer, period } from "./daily.ts";
+import { readPending, pendingKey } from "./pending.ts";
 import { ServerReply } from "./ServerReply.tsx";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
@@ -75,6 +76,14 @@ function App() {
     [selected, select] = useState("");
   const [edit, open] = useState<Entry | null>(null),
     [error, warn] = useState("");
+  const [receipt, setReceipt] = useState(readPending);
+  useEffect(()=>{
+    function updated(event:StorageEvent) {
+      if (event.key===pendingKey || event.key===null) setReceipt(readPending());
+    }
+    window.addEventListener("storage",updated);
+    return ()=>window.removeEventListener("storage",updated);
+  },[]);
   const [syncStatus, report] = useState("");
   const [failure, setFailure] = useState<"paused" | "retry" | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -632,6 +641,7 @@ function App() {
               <button>Save times</button>
             </form>
           </details>
+          {receipt && <small role="status">Check-in awaiting verification</small>}
           <details>
             <summary>Private sync · Europe/Tallinn</summary>
             <p>Sync tasks and manual events with your private Daymark server.
@@ -655,7 +665,7 @@ function App() {
               report("Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
-            <ServerReply access={access} current={()=>{
+            <ServerReply uncertain={receipt} remember={setReceipt} access={access} current={()=>{
               const d = read();
               if (JSON.stringify(d.rows)!==JSON.stringify(d.synced)) return;
               return d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;

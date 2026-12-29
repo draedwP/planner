@@ -12,7 +12,8 @@ with sync_playwright() as pw:
                    DAYMARK_KEY=owner, DAYMARK_QUESTION_KEY=reader, DAYMARK_MORNING="00:00")
         server = subprocess.Popen(["node", "scripts/private.ts"], env=env)
         try:
-            page = browser.new_page(viewport={"width":width,"height":844})
+            context = browser.new_context(viewport={"width":width,"height":844})
+            page = context.new_page()
             page.set_default_timeout(5000)
             for _ in range(100):
                 assert server.poll() is None
@@ -60,6 +61,7 @@ with sync_playwright() as pw:
                 assert get("tasks",owner).json()["version"]==1
                 assert not page.get_by_text("Verified on the server").count()
                 click("Discard local reply")
+                page.get_by_text("Reply discarded locally.",exact=False).wait_for()
                 assert not field.input_value() and not field.is_disabled()
                 field.fill(token+" NEXT Revise")
                 click("Review server reply")
@@ -75,12 +77,31 @@ with sync_playwright() as pw:
                 page.route("**/api/question",interrupt)
             click("Confirm server change")
             if lost:
-                page.get_by_text("Check saved result",exact=True).wait_for()
+                page.locator("button:enabled",has_text="Check saved result").wait_for()
                 assert field.is_disabled()
                 assert page.get_by_text("Review server reply",exact=True).count()==0
                 assert not page.get_by_text("Verified on the server").count()
                 assert get("tasks",owner).json()["version"]==2
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                stored = page.evaluate("JSON.stringify(localStorage)")
+                assert all(value not in stored for value in (owner,token,"Revise"))
+                observer = context.new_page()
+                observer.goto(url)
+                observer.get_by_text("Check-in awaiting verification",exact=True).wait_for()
+                page.close()
+                page = context.new_page()
+                page.set_default_timeout(5000)
+                page.route("**/api/question",interrupt)
+                page.goto(url)
+                page.get_by_text("Check-in awaiting verification",exact=True).wait_for()
+                click("Private sync · Europe/Tallinn")
+                click("Reply to a server check-in")
+                field = page.get_by_label("Server check-in reply")
+                assert not field.input_value() and field.is_disabled()
+                assert not page.locator("[name=access]").input_value()
+                click("Check saved result")
+                page.get_by_text("Enter your private sync key first.",exact=True).wait_for()
+                page.locator("[name=access]").fill(owner)
                 page.route("**/api/question/status",lambda r:r.fulfill(status=503),times=1)
                 click("Check saved result")
                 page.get_by_text("Unable to check",exact=False).wait_for()
@@ -91,6 +112,11 @@ with sync_playwright() as pw:
                 assert uploads==[1]
             page.get_by_text("Verified on the server").wait_for()
             page.wait_for_function("JSON.parse(localStorage['daymark.local.1']).rows[0].nextStep === 'Revise'")
+            if lost:
+                observer.get_by_text("Check-in awaiting verification",exact=True).wait_for(state="detached")
+                observer.close()
+            assert not page.get_by_text("Check-in awaiting verification",exact=True).count()
+            assert not page.evaluate("localStorage.getItem('daymark.pending.1')")
             assert field.input_value()==""
             assert get("tasks",owner).json()["version"]==2
             assert token not in page.evaluate("JSON.stringify(localStorage)")
@@ -120,7 +146,7 @@ with sync_playwright() as pw:
             other.locator("#daily-card").wait_for()
             other.close()
             print(width, "lost response" if lost else "normal", "preview, edit, confirmation and verified sync passed")
-            page.close()
+            context.close()
         finally:
             server.terminate()
             server.wait()
