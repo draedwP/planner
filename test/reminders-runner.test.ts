@@ -132,3 +132,56 @@ test("subscribers hear about real changes only, and snapshots are stable between
   assert.equal(calls, 3);
   leave();
 });
+
+test("daily alerts skip empty and already answered periods and share the push tag", async()=>{
+  for (const mode of ["empty","answered","open"]) {
+    const {world,options,sent} = setup();
+    world.now = Date.parse("2027-01-12T06:29:00Z");
+    world.rows = mode==="empty" ? [] : [{...row,dueAt:null}];
+    const slot = "2027-01-12 Morning";
+    let answered = mode==="answered" ? slot : undefined;
+    const app = createReminders({...options,readAnswered:()=>answered});
+    await app.refresh();
+    world.now += MINUTE;
+    await app.refresh();
+    assert.deepEqual(sent.map(m=>m.tag), mode==="open" ? ["check-in:"+slot] : []);
+    assert.equal(app.getSnapshot().active.length,mode==="open"?1:0);
+    answered=slot;
+    await app.refresh();
+    assert.equal(app.getSnapshot().active.length,0);
+  }
+});
+
+test("dismissed check-ins stay dismissed across rescheduling, reload and reconnect",async()=>{
+  const {world,options,sent} = setup();
+  world.rows = [{...row,dueAt:null}];
+  world.now = Date.parse("2027-01-12T06:29:00Z");
+  const app = createReminders(options);
+  await app.refresh();
+  world.now += MINUTE;
+  await app.refresh();
+  await app.dismiss(app.getSnapshot().active[0].key);
+  await app.configure({...defaults,morning:"09:00"});
+  world.now += 31*MINUTE;
+  const next = createReminders(options);
+  await Promise.all([app.refresh(),next.refresh()]);
+  assert.equal(next.getSnapshot().active.length,0);
+  assert.deepEqual(sent.map(s=>s.tag),["check-in:2027-01-12 Morning"]);
+});
+
+test("an edit at the old alert time defers delivery and still allows intentional snooze",async()=>{
+  const {world,options,sent} = setup();
+  world.rows = [{...row,dueAt:null}];
+  world.now = Date.parse("2027-01-12T06:29:00Z");
+  const app = createReminders(options);
+  await app.refresh();
+  world.now += MINUTE;
+  await app.configure({...defaults,morning:"09:00"});
+  assert.equal(sent.length,0);
+  world.now += 30*MINUTE;
+  await app.refresh();
+  await app.snooze(app.getSnapshot().active[0].key,10);
+  world.now += 10*MINUTE;
+  await createReminders(options).refresh();
+  assert.deepEqual(sent.map(s=>s.tag),["check-in:2027-01-12 Morning","check-in:2027-01-12 Morning#1"]);
+});

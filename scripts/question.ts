@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { period } from "../src/daily.ts";
-import { todayPlan, type Entry } from "../src/plan.ts";
+import { coach } from "../src/coach/coach.ts";
+import { type Entry } from "../src/plan.ts";
 import { question, proposal } from "../src/handoff.ts";
 
 export function schedule(morning = "08:30", evening = "20:30") {
@@ -13,13 +14,14 @@ export function schedule(morning = "08:30", evening = "20:30") {
 export function currentQuestion(rows: Entry[], now: Date, secret: string, times: ReturnType<typeof schedule>) {
   const slot = period(now.toISOString(), times.morning, times.evening);
   if (!slot) return null;
-  const [task] = todayPlan(rows, slot.slice(0,10), now.getTime()).picks;
+  const task = coach(rows, now.getTime()).main?.task;
   if (!task) return null;
   const token = createHmac("sha256", secret)
     .update(JSON.stringify(["daymark-question-v1",slot,task.id,task.revision]))
     .digest("hex").slice(0,32);
   return {
-    slot,
+    slot, token,
+    task,
     receipt: (change: unknown) => createHmac("sha256",secret)
       .update(JSON.stringify(["daymark-confirm-v1",token,change]))
       .digest("hex"),

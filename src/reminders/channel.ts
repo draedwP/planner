@@ -1,4 +1,4 @@
-import { localTime, MINUTE } from "./schedule.ts";
+import { localTime, MINUTE, tallinnDay } from "./schedule.ts";
 import type { Alert } from "./state.ts";
 
 // The seam for Web Push. A message is plain JSON, so a server can send it as a push payload.
@@ -30,6 +30,11 @@ export function describe(alert: Alert, now: number): string {
   }
 }
 
+export function checkInSlot(alert: Alert) {
+  if (alert.kind !== "morning" && alert.kind !== "evening") return null;
+  return tallinnDay(alert.target) + (alert.kind === "morning" ? " Morning" : " Evening");
+}
+
 export function toMessages(fired: readonly Alert[], now: number): Message[] {
   if (fired.length > 3) {
     return [{
@@ -39,7 +44,7 @@ export function toMessages(fired: readonly Alert[], now: number): Message[] {
   }
   return fired.map((alert) => ({
     // The same tag replaces a duplicate. A snoozed reminder needs a new one to alert again.
-    tag: alert.key + (alert.snoozes ? "#" + alert.snoozes : ""),
+    tag: (alert.taskId === null ? "check-in:" + checkInSlot(alert) : alert.key) + (alert.snoozes ? "#" + alert.snoozes : ""),
     title: alert.title, body: describe(alert, now), url: "/",
   }));
 }

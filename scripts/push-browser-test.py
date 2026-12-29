@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                   current = {
                     endpoint:"https://web.push.apple.com/synthetic",
                     keys:{auth:"x".repeat(22),p256dh:"y".repeat(87)},
+                    toJSON(){return {endpoint:this.endpoint,keys:this.keys}},
                     options:{applicationServerKey:bytes.buffer},
                     unsubscribe:async () => {
                       if(!window.canRemove) return false;
@@ -59,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
               Object.defineProperty(ServiceWorkerRegistration.prototype,"pushManager",{get:()=>manager});
             """)
             page.goto(url)
-            page.wait_for_function("navigator.serviceWorker.controller !== null")
+            page.wait_for_function("() => navigator.serviceWorker.controller !== null")
             page.locator("footer summary").filter(has_text="Private sync").click()
             page.locator("[name=access]").fill(secret)
             page.get_by_text("Deadline alerts while closed").click()
@@ -73,6 +74,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             click("Enable deadline push")
             page.get_by_text("Registered for synced deadline alerts on this device.").wait_for()
             assert devices()==1
+            def daily():
+                return json.loads(db.execute("SELECT subscription FROM devices").fetchone()[0])["checkIns"]
+            assert not daily()
+            page.get_by_role("checkbox", name="Include daily check-ins").check()
+            click("Enable deadline push")
+            page.get_by_text("Registered for deadlines and daily check-ins.").wait_for()
+            assert daily()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_role("checkbox", name="Include daily check-ins").uncheck()
+            click("Enable deadline push")
+            page.get_by_text("Registered for synced deadline alerts on this device.").wait_for()
+            assert not daily() and devices()==1
             page.evaluate("""async () => {
                 const reg = await navigator.serviceWorker.getRegistration();
                 const sub = await reg.pushManager.getSubscription();

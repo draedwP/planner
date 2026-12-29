@@ -1,6 +1,8 @@
 import { useState, type RefObject } from "react";
 
 export function PushSettings({access}: {access:RefObject<HTMLInputElement | null>}) {
+  const [checkIns, include] = useState(false);
+  const [times, schedule] = useState("");
   const [key, prepare] = useState("");
   const [status, report] = useState("");
   const [busy, setBusy] = useState(false);
@@ -8,7 +10,7 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
     const token = access.current?.value;
     if (!token) throw Error("Enter your private sync key first.");
     const result = await fetch("/api/push", {
-      method, body:sub ? JSON.stringify(sub) : undefined,
+      method, body:sub ? JSON.stringify({endpoint:sub.endpoint,keys:sub.toJSON().keys,checkIns}) : undefined,
       headers:{ Authorization:"Bearer " + token, "Content-Type":"application/json" },
       redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000)
     });
@@ -20,7 +22,8 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
     setBusy(true);
     try {
       if (mode==="check") {
-        const {publicKey} = await (await request("GET")).json();
+        const {publicKey,times} = await (await request("GET")).json();
+        schedule(times ? times.morning+" and "+times.evening : "");
         prepare(publicKey);
         report("Server ready. Choose whether to receive deadline alerts.");
         return;
@@ -39,7 +42,7 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
             return;
           }
         }
-        prepare("");
+        prepare(""); include(false);
         report("Server deadline alerts disabled here.");
       } else {
         if (sub) {
@@ -47,23 +50,26 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
           const current = bytes && btoa(String.fromCharCode(...new Uint8Array(bytes)))
             .replaceAll("+","-").replaceAll("/","_").replace(/=+$/, "");
           if (current !== key) {
-            prepare("");
+            prepare(""); include(false);
             throw Error("Server key changed. Disable deadline push, then set it up again.");
           }
         }
         const subscription = sub ?? await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
         await request("PUT",subscription);
-        report("Registered for synced deadline alerts on this device.");
+        report(checkIns ? "Registered for deadlines and daily check-ins." :
+          "Registered for synced deadline alerts on this device.");
       }
     } catch (e) { report(e instanceof Error ? e.message : "Could not change notifications."); }
     finally { setBusy(false); }
   }
   return <details>
     <summary>Deadline alerts while closed</summary>
-    <p>For synced deadlines only. Alerts can arrive even after auto-sync stops.
+    <p>For synced tasks. Enabling replaces the previous selection on this device. Alerts can arrive even after auto-sync stops.
       Local snoozes don’t change server alerts. Task titles are omitted from server alerts.</p>
     {"PushManager" in window && "Notification" in window && "serviceWorker" in navigator ?
       <div className="actions">
+        {key && times && <label className="export-titles"><input type="checkbox" checked={checkIns} disabled={busy}
+          onChange={e=>include(e.target.checked)}/> Include daily check-ins at {times} Tallinn time</label>}
         {key ? <button disabled={busy} onClick={()=>action("enable")}>Enable deadline push</button> :
           <button disabled={busy} onClick={()=>action("check")}>Check push setup</button>}
         <button disabled={busy} onClick={()=>action("disable")}>Disable deadline push</button>

@@ -21,7 +21,11 @@ try {
   }
   assert.equal((await fetch(url)).status,401);
   const config = await (await fetch(url,{headers})).json();
-  assert.deepEqual(config,{publicKey:keys.publicKey});
+  assert.deepEqual(config,{publicKey:keys.publicKey,times:{morning:"08:30",evening:"20:30"}});
+  const updated = {morning:"07:15",evening:"19:45"};
+  assert.equal((await fetch(url.replace("/push","/schedule"),{
+    method:"PUT",headers,body:JSON.stringify({...updated,revision:0})})).status,200);
+  assert.deepEqual((await (await fetch(url,{headers})).json()).times,updated);
   const body = JSON.stringify({endpoint:"https://web.push.apple.com/synthetic",
     keys:{auth:"x".repeat(22),p256dh:"y".repeat(87)}});
   for (const method of ["PUT","DELETE"]) {

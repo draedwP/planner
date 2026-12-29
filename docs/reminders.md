@@ -70,3 +70,49 @@ alerts while closed. Check the setup and enable alerts on that device. The
 server sends a generic message tag without the task title. Local browser
 notifications can still show titles. Disable push separately on each device
 before retiring it. Stopping automatic sync does not unregister push.
+
+### Morning and evening push
+
+After checking push setup, select **Include daily check-ins** before enabling
+deadline push. To keep only deadlines, clear the checkbox and enable again.
+Existing subscriptions remain deadline-only until you opt in.
+
+The displayed times follow the shared schedule in the private database. The
+initial defaults are 08:30 and 20:30 Tallinn time. A generic reminder can be
+sent during the next five minutes if a synced task is eligible and the server
+has no confirmed answer for that period. Open tabs skip locally answered check-ins
+and periods without a main task. Local and push notifications share a tag
+for each Tallinn date and period so supporting browsers can replace a
+visible duplicate. A dismissed notification may still reappear if the
+other channel arrives later. Snoozes use separate tags. This opens Daymark
+and does not automatically start a ChatGPT conversation.
+
+Changing a time after a check-in has fired does not schedule another automatic
+alert for that same Tallinn morning or evening. Local tabs share delivery history
+within one browser profile. The server tracks each push subscription separately
+and checks for schedule changes between sends. This cannot recall a message
+already sent to a push service. A transient failure remains retryable within
+the current five-minute window. An explicit snooze can still alert again.
+
+### Opening a reminder
+
+The server rechecks synced tasks after each network send. Completing a task
+or changing its deadline stops further sends for the old deadline. Moving only
+the work block keeps the original deadline alert. Queued pushes expire within
+the remaining five-minute delivery window. Changes still offline on another
+device cannot affect the server yet.
+
+Tapping a notification brings Today into view. A tagged daily alert focuses
+its matching check-in. If the period has passed or the check-in has closed,
+Daymark shows a notice instead of focusing a different question. Deadline and overdue alerts show the matching
+open occurrence when the app receives its tag and the deadline still matches.
+A stale tag shows a notice. When the app is closed, the worker opens Today
+and retries the handoff for up to five seconds while the page starts. The
+page acknowledges a tap once and ignores repeat deliveries of the same tap.
+A newer tap supersedes outstanding retries. If no tag arrives, Today keeps the
+general destination from the launch link. No task details are saved for retry.
+Other alerts open the reminder center. An open task editor stays intact until saved or closed. A new window
+uses a fixed destination fragment with no task identifiers or titles.
+
+Run scripts/notification-click-test.py after building to exercise simulated
+service worker clicks and offline launches at phone and desktop widths.

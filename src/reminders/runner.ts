@@ -1,6 +1,7 @@
 import type { Entry } from "../plan.ts";
 import { browserChannel, permission, type Permission } from "./browser.ts";
-import { toMessages, type Channel } from "./channel.ts";
+import { coach } from "../coach/coach.ts";
+import { checkInSlot, toMessages, type Channel } from "./channel.ts";
 import { MINUTE, overdueTasks, type Settings } from "./schedule.ts";
 import {
   alerts, collect, configure, dismiss, parseState, snooze, upcoming,
@@ -19,6 +20,7 @@ export type Snapshot = Readonly<{
 }>;
 export type Options = {
   readRows: () => readonly Entry[]; // Read the latest saved rows, not a cached copy.
+  readAnswered?: () => string | undefined;
   channels?: readonly Channel[]; // Tried in order until one accepts the message.
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
   lock?: (work: () => void) => Promise<void>;
@@ -36,7 +38,7 @@ async function browserLock(work: () => void) {
 }
 
 export function createReminders({
-  readRows, channels = [browserChannel], storage = browserStorage(), lock = browserLock,
+  readRows, readAnswered, channels = [browserChannel], storage = browserStorage(), lock = browserLock,
   now = Date.now, events = globalThis.window,
 }: Options) {
   let memory: string | null = null; // The state as last read or written by this page.
@@ -56,8 +58,14 @@ export function createReminders({
     }
     memory = raw;
   }
+  function relevant(list: Alert[], rows: readonly Entry[]) {
+    return list.filter(alert => {
+      const slot = checkInSlot(alert);
+      return !slot || (slot !== readAnswered?.() && !!coach(rows, now()).main);
+    });
+  }
   function view(state: State): Snapshot {
-    const rows = readRows(), all = alerts(rows, state, now());
+    const rows = readRows(), all = relevant(alerts(rows, state, now()), rows);
     return {
       active: all.filter((a) => a.until === null),
       snoozed: all.filter((a) => a.until !== null),
@@ -78,9 +86,22 @@ export function createReminders({
     await lock(() => {
       const rows = readRows();
       const result = collect(rows, load(), now());
-      const state = change(result.state, rows);
+      let state = change(result.state, rows);
+      // The exact time can change, but a delivered morning or evening remains
+      // the same check-in. Keep this claim under the existing cross-tab lock.
+      fired = relevant(result.fired, rows).filter(alert => {
+        const slot = checkInSlot(alert);
+        if (!slot) return true;
+        const marker = "check-in:" + slot;
+        const current = alerts(rows,state,now()).some(a=>a.key===alert.key);
+        if (!current || (!alert.snoozes && Object.hasOwn(state.seen,marker))) {
+          state = {...state,items:state.items.filter(item=>item.key!==alert.key)};
+          return false;
+        }
+        state = {...state,seen:{...state.seen,[marker]:alert.at}};
+        return true;
+      });
       store(state);
-      fired = result.fired;
       schedule(upcoming(rows, state, now(), now() + MINUTE)[0]?.at);
       const next = view(state);
       if (JSON.stringify(next) !== JSON.stringify(snapshot)) {

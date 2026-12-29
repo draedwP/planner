@@ -333,3 +333,11 @@ summary { cursor: pointer; padding: 10px 0; }
 .block.deadline { background: #422e23; color: #ffbf91; }
 .export-titles { display:flex; align-items:center; gap:10px; margin:14px 0; }
 .export-titles input { width:20px; min-height:20px; height:20px; margin:0; flex:none; }
+.task-fields { margin-bottom: 12px; }
+.task-details { overflow-wrap: anywhere; }
+.chat-link { display:inline-flex; align-items:center; min-height:44px; margin-inline:10px; color:var(--mint); }
+.actions.delete { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.delete button { background: transparent; color: #ffbf91; }
+.undo { position: sticky; top: 8px; z-index: 1; display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: #191f26; }
+.undo span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

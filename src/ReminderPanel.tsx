@@ -5,6 +5,7 @@ import { useReminders } from "./reminders/useReminders.ts";
 import type { Entry } from "./plan.ts";
 
 type Props = {
+  readAnswered: () => string | undefined;
   readRows: () => readonly Entry[];
   data: { answered?: string; morning?: string; evening?: string };
   slot: string | null;
@@ -12,8 +13,8 @@ type Props = {
   visible: boolean;
 };
 
-export function ReminderPanel({ readRows, data, slot, now, visible }: Props) {
-  const agent = useReminders(readRows, data);
+export function ReminderPanel({ readRows, readAnswered, data, slot, now, visible }: Props) {
+  const agent = useReminders(readRows, data, readAnswered);
   const [error, warn] = useState(false);
   function run(action: Promise<unknown>) {
     warn(false);
@@ -29,7 +30,7 @@ export function ReminderPanel({ readRows, data, slot, now, visible }: Props) {
   const active = agent.active.filter(a =>
     a.taskId !== null || (slot !== data.answered && slot?.toLowerCase().endsWith(a.kind))
   );
-  return <div aria-label="Reminder center" role="region">
+  return <div id="reminder-center" tabIndex={-1} aria-label="Reminder center" role="region">
     {active.map(a => <section key={a.key} style={{marginBottom:12, overflowWrap:"anywhere"}}>
       <strong>{a.title}</strong>
       <p role="status">{describe(a, now)}</p>
@@ -45,6 +46,7 @@ export function ReminderPanel({ readRows, data, slot, now, visible }: Props) {
     <details style={{marginBottom:16}}>
       <summary>Reminders · {agent.snoozed.length} snoozed</summary>
       <p>Alerts run while Daymark is open. Missed reminders appear when you return.</p>
+      <p>Daily check-ins · {morning} and {evening} Tallinn time. Changing the time won’t repeat a delivered check-in.</p>
       {agent.permission === "default" && <>
         <p>System notifications can show task names on the lock screen.</p>
         <button onClick={() => run(agent.enableNotifications())}>Turn on notifications</button>

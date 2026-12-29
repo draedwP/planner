@@ -10,24 +10,37 @@ import {
   ChevronRight,
   Check,
   Play,
+  Trash2,
   X,
   Flag,
   LockKeyhole,
 } from "lucide-react";
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
-import { todayPlan, type Entry } from "./plan.ts";
+import { deadlineTarget } from "./reminders/target.ts";
+import { remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
-import { parseCalendar, type Snapshot } from "./import.ts";
-import { exchange, reconcile } from "./sync.ts";
+import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
+import { exchange, reconcile, publishTimes, type SharedTimes } from "./sync.ts";
 import { answer, period } from "./daily.ts";
+import { readPending, pendingKey } from "./pending.ts";
+import { ServerReply } from "./ServerReply.tsx";
+import { BackupPanel } from "./BackupPanel.tsx";
+import { Recovery } from "./Recovery.tsx";
+import { mergeBackup, readable } from "./backup.ts";
+import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) : { rows: [], timer: null };
+  if (!raw) return { rows: [], timer: null };
+  try { return readable(raw); }
+  catch { throw Error("The saved tasks on this device can’t be read. Reload Daymark to recover them."); }
+}
+function answeredSlot(data: Data, current = period(new Date().toISOString(),data.morning,data.evening)) {
+  return current && data.confirmed?.includes(current) ? current : data.answered;
 }
 function display(
   day: string,
@@ -69,38 +82,95 @@ function App() {
     [selected, select] = useState("");
   const [edit, open] = useState<Entry | null>(null),
     [error, warn] = useState("");
+  const [receipt, setReceipt] = useState(readPending);
+  useEffect(()=>{
+    function updated(event:StorageEvent) {
+      if (event.key===pendingKey || event.key===null) setReceipt(readPending());
+    }
+    window.addEventListener("storage",updated);
+    return ()=>window.removeEventListener("storage",updated);
+  },[]);
+  const [seriesPreview, describeSeries] = useState("");
   const [syncStatus, report] = useState("");
+  const [failure, setFailure] = useState<"paused" | "retry" | "history" | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    return () => {
+      window.removeEventListener("online",update);
+      window.removeEventListener("offline",update);
+    };
+  }, []);
   const [busy, pending] = useState(false);
   const [automatic, enable] = useState(false);
   const access = useRef<HTMLInputElement>(null);
   const running = useRef(false);
+  const [sharing, setSharing] = useState(false);
+  const [timeNote, notifyTimes] = useState("");
+  async function shareTimes() {
+    const token = access.current?.value;
+    if (!token || !data.shared) return notifyTimes("Enter your private sync key and sync first.");
+    const morning = data.morning ?? "08:30";
+    const evening = data.evening ?? "20:30";
+    setSharing(true);
+    notifyTimes("");
+    try {
+      const shared = await publishTimes(token,{morning,evening,revision:data.shared.revision});
+      await navigator.locks.request(key,()=>{
+        const d = read();
+        if ((d.shared?.revision ?? -1)>shared.revision)
+          throw Error("Another device changed the times. Sync to review.");
+        const follow = (d.morning ?? "08:30")===morning && (d.evening ?? "20:30")===evening;
+        const next = {...d,shared,follow};
+        localStorage.setItem(key,JSON.stringify(next));
+        set(next);
+        notifyTimes("Verified shared times · "+morning+" and "+evening+".");
+      });
+    } catch (error) {
+      notifyTimes(error instanceof Error && error.name==="Error" ? error.message :
+        "Sharing interrupted. Local times kept. Sync before retrying.");
+    } finally { setSharing(false); }
+  }
   const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
-  async function sync(token: string, activate = false) {
-    if (running.current) return;
+  async function sync(token: string, activate = false, merge = false) {
+    if (running.current) return false;
     running.current = true;
     pending(true);
     try {
       // The planner lock is held only while saving, so tasks stay editable during a slow sync.
       await navigator.locks.request(key + ".sync", async () => {
         const start = read();
+        let confirmed: string[] = [];
+        let incoming:SharedTimes|undefined;
         const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
           navigator.locks.request(key, () => {
             localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
-          }));
+          }), (slots,times) => { confirmed = slots; incoming = times; }, merge);
         await navigator.locks.request(key, () => {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
           const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
-          const next = { ...d, rows, timer, synced, sent: undefined };
+          const shared = incoming && d.shared && incoming.revision<d.shared.revision ? d.shared : incoming;
+          const schedule = d.follow && shared ? {morning:shared.morning,evening:shared.evening} : {};
+          const next = { ...d, ...schedule, shared, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
           localStorage.setItem(key, JSON.stringify(next));
           set(next);
         });
+        setFailure(null);
         if (activate) enable(true);
-        report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
+        report("Verified " + synced.filter(t => !t.deleted).length + " items at " + timeKey(new Date().toISOString()));
       });
+      return true;
     } catch (e) {
-      if (e instanceof Error && e.name === "SyncPaused") enable(false);
-      report(e instanceof Error ? e.message : "Sync failed. Local data kept.");
+      const retryable = e instanceof Error && e.name === "SyncRetry";
+      if (!retryable) enable(false);
+      const history = e instanceof Error && e.name === "SyncHistory";
+      setFailure(retryable ? "retry" : history ? "history" : "paused");
+      report(e instanceof Error && (retryable || history || e.name === "SyncPaused") ?
+        e.message : "Sync paused. Check local storage. Local edits kept.");
+      return false;
     } finally { running.current = false; pending(false); }
   }
   useEffect(() => {
@@ -128,7 +198,9 @@ function App() {
     return () => clearTimeout(timeout);
   }, [automatic, dirty, data.rows]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { rows, timer, snapshot } = data;
+  const { timer, snapshot } = data;
+  const rows = data.rows.filter(t => !t.deleted);
+  const [deleted, offerUndo] = useState<Entry[]>([]);
   const calendar = snapshot ? rows.concat(snapshot.events) : rows;
   const [preview, stage] = useState<Snapshot | null>(null);
   function replaceSnapshot(next?: Snapshot) {
@@ -148,6 +220,59 @@ function App() {
   const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
+  const replyPanel = useRef<HTMLDetailsElement>(null);
+  const [questionTag, setQuestionTag] = useState("");
+  const outdated = questionTag && (!main || !slot || answeredSlot(data,slot)===slot ||
+    questionTag.replace(/#\d+$/, "")!=="check-in:"+slot);
+  const [alertTag, rememberAlert] = useState("");
+  const alerted = alertTag ? deadlineTarget(rows, alertTag) : undefined;
+  const [destination, navigate] = useState("");
+  useEffect(() => {
+    function route(target: unknown, tag?: unknown) {
+      if (target !== "check-in" && target !== "deadline" && target !== "reminders") return;
+      tick(Date.now());
+      setQuestionTag(target==="check-in" && typeof tag==="string" ? tag : "");
+      rememberAlert(target === "deadline" && typeof tag === "string" && tag !== "daymark-deadline" ? tag : "");
+      navigate(target);
+    }
+    let accepted = "";
+    function worker(event: MessageEvent) {
+      if (event.data?.type !== "daymark-reminder") return;
+      const {clickId,target,tag} = event.data;
+      if (typeof clickId==="string" && clickId) {
+        event.ports[0]?.postMessage(clickId);
+        if (accepted===clickId) return;
+        accepted = clickId;
+      }
+      route(target,tag);
+    }
+    function local(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      route(detail?.target,detail?.tag);
+    }
+    navigator.serviceWorker?.addEventListener("message", worker);
+    window.addEventListener("daymark-reminder", local);
+    if (["#check-in","#deadline","#reminders"].includes(location.hash)) {
+      route(location.hash.slice(1));
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", worker);
+      window.removeEventListener("daymark-reminder", local);
+    };
+  }, []);
+  useEffect(() => {
+    // Defer navigation until the user finishes editing.
+    if (!destination || edit) return;
+    if (page !== "Today") { go("Today"); return; }
+    const card = destination === "check-in" ? (outdated ? "old-check-in" : "daily-card") :
+      destination === "deadline" ? "deadline-card" : "reminder-center";
+    const target = document.getElementById(card) ?? document.getElementById("today-title");
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center"});
+    if (!outdated) setQuestionTag("");
+    navigate("");
+  }, [destination, page, edit, outdated]);
   const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
   const countdown =
     String(Math.floor(left / 60)).padStart(2, "0") +
@@ -155,7 +280,7 @@ function App() {
     String(left % 60).padStart(2, "0");
   useEffect(() => {
     const refresh = () => {
-      set(read());
+      try { set(read()); } catch (e) { warn(e instanceof Error ? e.message : "Could not read saved tasks."); }
       tick(Date.now());
     };
     const i = setInterval(() => tick(Date.now()), timer ? 1000 : 15000);
@@ -168,6 +293,7 @@ function App() {
     };
   }, [timer]);
   useEffect(() => {
+    describeSeries("");
     warn("");
     if (edit) dialog.current?.showModal();
     else dialog.current?.close();
@@ -203,8 +329,10 @@ function App() {
         open((current) => (current === edit ? null : current));
         tick(Date.now());
       });
+      return true;
     } catch (e) {
       warn(e instanceof Error ? e.message : "Could not save on this device.");
+      return false;
     }
   }
   function update(item: Entry, interval = 0, count = 1) {
@@ -213,6 +341,19 @@ function App() {
       rows: repeat(d.rows, item, interval, count),
       timer: item.done && d.timer?.id === item.id ? null : d.timer,
     }));
+  }
+  // Match the item as shown in the editor, so a newer version is never deleted unseen.
+  async function discard(item: Entry, later = false) {
+    const items = (later ? seriesFrom(rows, item) : [item]).map(t => t.id === item.id ? item : t);
+    if (!await change((d) => ({
+      ...d,
+      rows: remove(d.rows, items),
+      timer: items.some(t => t.id === d.timer?.id) ? null : d.timer,
+    }))) return;
+    offerUndo(items);
+  }
+  async function undo() {
+    if (await change((d) => ({ ...d, rows: restore(d.rows, deleted) }))) offerUndo([]);
   }
   function focus(minutes: number) {
     change((d) => {
@@ -265,6 +406,7 @@ function App() {
         {check(t)}
         <button className="entry" onClick={() => open(t)}>
           {t.title}
+          {taskDetails(t) && <small>{taskDetails(t)}</small>}
           {t.nextStep && <small>{t.nextStep}</small>}
           {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
           {t.dueAt && <small className="due">Due {stamp(t.dueAt)}</small>}
@@ -317,7 +459,7 @@ function App() {
               })}{" "}
               · Tallinn
             </small>
-            <h1>{page}</h1>
+            <h1 id="today-title" tabIndex={-1}>{page}</h1>
           </div>
           {timer && page !== "Today" && (
             <button onClick={() => go("Today")}>
@@ -326,7 +468,12 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
-        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows}/>
+        {!edit && deleted.length > 0 && <div className="undo" role="status">
+          <span>{deleted.length > 1 ? "Deleted " + deleted.length + " items" : "Deleted “" + deleted[0].title + "”"}</span>
+          <button onClick={undo}>Undo</button>
+          <button aria-label="Dismiss undo" onClick={() => offerUndo([])}><X size={17} /></button>
+        </div>}
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>answeredSlot(read())}/>
         {page === "Today" && (
           <div className="grid">
             <div>
@@ -345,6 +492,7 @@ function App() {
                         ? suggestions.main.step || suggestions.main.why
                         : main.nextStep}
                     </p>
+                    {taskDetails(main) && <small className="task-details">{taskDetails(main)}</small>}
                     {main.plannedAt && (
                       <small>Planned {stamp(main.plannedAt)}</small>
                     )}
@@ -394,19 +542,63 @@ function App() {
               {picks.length < 2 && <small>Room for another task</small>}
             </div>
             <aside>
-              {main && slot && data.answered !== slot && (
+              {outdated && <section id="old-check-in" tabIndex={-1}>
+                <p role="status">That check-in is no longer active. Review Today for your current plan.</p>
+                <button onClick={()=>setQuestionTag("")}>Close check-in reminder</button>
+              </section>}
+              {main && slot && answeredSlot(data,slot) !== slot && (
                 <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
+                  openServer={data.synced ? ()=>{
+                    const panel = replyPanel.current;
+                    const parent = panel?.parentElement?.closest("details");
+                    if (!panel || !parent) return;
+                    parent.open = panel.open = true;
+                    const target = access.current?.value ? panel.querySelector("summary") : access.current;
+                    target?.focus();
+                    target?.scrollIntoView({block:"center"});
+                  } : undefined}
                   submit={changeRequest => change(d => {
-                    if (d.answered === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
+                    if (answeredSlot(d,slot) === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
                       throw Error("This check-in has closed.");
+                    const current = d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
+                    if (!current || current.id !== changeRequest.id || JSON.stringify(current) !== JSON.stringify(main))
+                      throw Error("Your main task changed. Refresh and review it again.");
                     return {
                       ...d, answered: slot, rows: answer(d.rows, changeRequest),
                       timer: changeRequest.kind === "complete" && d.timer?.id === changeRequest.id ? null : d.timer,
                     };
                   })}/>
               )}
-              {slot && data.answered === slot && <p role="status">Check-in saved on this device</p>}
-              <section>
+              {slot && answeredSlot(data,slot) === slot && <p role="status">{data.confirmed?.includes(slot)
+                ? "Check-in confirmed on the server" : "Check-in saved on this device"}</p>}
+              <section id="deadline-card" tabIndex={-1}>
+                {alertTag && <div id="alerted-deadline">
+                  <b>Deadline reminder</b>
+                  {alerted ? <button className="entry" onClick={()=>open(alerted)}>
+                    <span>{alerted.title}</span>
+                    <small className="due">{stamp(alerted.dueAt!)}</small>
+                  </button> : <p role="status">This deadline changed or is no longer open.</p>}
+                  {data.synced && <>
+                    <p role="status">{!online ? "Offline. Showing the saved copy." :
+                      busy ? "Checking deadlines…" :
+                      failure ? "Sync failed. Check your connection and private sync key, then retry." :
+                      "Showing this device’s copy. Sync to check other devices and upload local edits."}</p>
+                    <button disabled={busy || !online} onClick={()=>{
+                      const input = access.current;
+                      if (!input) return;
+                      if (input.value && input.checkValidity()) {
+                        void sync(input.value);
+                        return;
+                      }
+                      const panel = input.closest("details");
+                      if (panel) panel.open = true;
+                      input.focus();
+                      input.reportValidity();
+                    }}>Sync this reminder</button>
+                  </>}
+                  <button onClick={()=>rememberAlert("")}>Close reminder</button>
+                </div>}
+                {(!alerted || alerted.id !== deadline?.id) && <>
                 <b className="due">
                   <Flag size={16} />
                   Next deadline
@@ -422,6 +614,7 @@ function App() {
                 ) : (
                   <p>No upcoming deadlines</p>
                 )}
+                </>}
                 {overdue.length > 0 && (
                   <details>
                     <summary className="due">
@@ -436,7 +629,7 @@ function App() {
                 {calendar
                   .filter(
                     (t) =>
-                      t.event && t.plannedAt && dayKey(t.plannedAt) === today,
+                      t.event && occursOn(t, today),
                   )
                   .sort(order)
                   .map(block)}
@@ -490,7 +683,7 @@ function App() {
                       <small>Due {timeKey(t.dueAt!)}</small>{t.title}
                     </button>)}
                   {calendar
-                    .filter((t) => t.plannedAt && dayKey(t.plannedAt) === d)
+                    .filter((t) => occursOn(t, d))
                     .sort(order)
                     .map(block)}
                 </div>
@@ -503,8 +696,10 @@ function App() {
             <DeadlineExport rows={rows} now={now}/>
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
-              <p>Local snapshot of event starts only. Import again to refresh.
-                Recurring, all-day and unsupported times are skipped.</p>
+              <p>Local snapshot of all-day events and timed starts. Import again to refresh.
+                Daily and weekly repeats without a fixed count show up to six months ahead.
+                Monthly and yearly repeats and unclear times are skipped. Up to 2,000 repeat dates per file.</p>
+              {snapshot?.importedAt && <p>Imported {stamp(snapshot.importedAt)}. Later changes in your calendar are not included.</p>}
               <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
                 onChange={async e => {
                   const input = e.currentTarget;
@@ -516,7 +711,7 @@ function App() {
                   warn("");
                   try {
                     if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
-                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID() });
+                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID(), importedAt: new Date().toISOString() });
                   } catch (error) {
                     warn(error instanceof Error ? error.message : "Cannot read calendar.");
                   } finally {
@@ -525,7 +720,8 @@ function App() {
                 }} />
               {preview && <>
                 <p role="status">{preview.events.length} events · {preview.skipped} skipped.
-                  This replaces only imported events.</p>
+                  This replaces only imported events.{preview.skipped > 0 &&
+                    " Skipped entries will disappear from your previous snapshot. Cancel to keep it."}</p>
                 <button onClick={() => replaceSnapshot(preview)}>Use snapshot</button>
                 <button onClick={() => stage(null)}>Cancel</button>
               </>}
@@ -537,22 +733,40 @@ function App() {
         <footer>
           <details>
             <summary>Check-in times · Tallinn</summary>
-            <p>These times control when questions appear on Today on this device.</p>
+            <p>{data.follow && data.shared ? "Following the private server. Saving a local time stops following." :
+              "Save times on this device first. Sharing is optional."}</p>
             <form key={[data.morning,data.evening].join("/")} onSubmit={e=>{
               e.preventDefault();
               const fields = new FormData(e.currentTarget);
               const morning = String(fields.get("morning"));
               const evening = String(fields.get("evening"));
+              notifyTimes("");
               change(d=>{
                 if (morning >= evening) throw Error("Morning must come before evening.");
-                return {...d,morning,evening};
+                return {...d,morning,evening,follow:false};
               });
             }}>
               <label>Morning<input type="time" required name="morning" defaultValue={data.morning ?? "08:30"}/></label>
               <label>Evening<input type="time" required name="evening" defaultValue={data.evening ?? "20:30"}/></label>
-              <button>Save times</button>
+              <button disabled={sharing}>Save times</button>
             </form>
+            {data.shared && <>
+              <p>Server · {data.shared.morning} and {data.shared.evening}. Shared times control server questions and enabled check-in alerts.</p>
+              {!data.follow && <button disabled={sharing || busy} onClick={()=>{
+                notifyTimes("");
+                void change(d=>{
+                  if (!d.shared || d.shared.revision!==data.shared?.revision)
+                    throw Error("Shared times changed. Sync and compare again.");
+                  return {...d,follow:true,morning:d.shared.morning,evening:d.shared.evening};
+                });
+              }}>Follow server times</button>}
+              {!data.follow && <button disabled={sharing || busy || !online} onClick={shareTimes}>
+                Share saved times · {data.morning ?? "08:30"} and {data.evening ?? "20:30"}
+              </button>}
+            </>}
+            <p role="status">{timeNote}</p>
           </details>
+          {receipt && <small role="status">Check-in awaiting verification</small>}
           <details>
             <summary>Private sync · Europe/Tallinn</summary>
             <p>Sync tasks and manual events with your private Daymark server.
@@ -572,20 +786,75 @@ function App() {
             {automatic && <button disabled={busy} onClick={()=>{
               enable(false);
               if (access.current) access.current.value = "";
+              setFailure(null);
               report("Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
+            <ServerReply online={online} syncing={busy} sync={async token=>{
+              if (await sync(token)) navigate("check-in");
+            }} panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
+              main={main} uncertain={receipt} remember={setReceipt} access={access} current={expectedSlot=>{
+              const d = read();
+              const live = period(new Date().toISOString(),d.morning,d.evening);
+              if (!live || live!==expectedSlot || answeredSlot(d,live)===live) return;
+              if (JSON.stringify(d.rows)!==JSON.stringify(d.synced)) return;
+              return d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
+            }} refresh={async (token,answered,saved)=>{
+              // Record the slot only after the local task has caught up.
+              await sync(token);
+              await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
+            }}/>
             <p role="status">{syncStatus}</p>
-            <PushSettings access={access}/>
+            {failure === "history" && <div>
+              <p>This happens after the server database is replaced or restored. Merging adds this device’s
+                tasks and keeps the latest version of each. Where versions differ, the other one becomes a Conflict task to review.</p>
+              <button disabled={busy || !online} onClick={()=>{
+                if (access.current?.reportValidity()) void sync(access.current.value,false,true);
+              }}>Merge this device with the server</button>
+            </div>}
+            <PushSettings key={data.shared?.revision} access={access}/>
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
-          {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
+          {!automatic && <small>{!data.synced ? "Saved locally" : !dirty ? "Local copy · manual sync" : "Local changes pending"}</small>}
+          {data.verifiedAt && <small>Last verified sync · {local(data.verifiedAt)} Tallinn</small>}
+          {!online && <small role="status">Offline · {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
+          {failure && <div role="status">
+            {failure !== "retry" ? "Sync paused. Open Private sync for details." :
+              automatic ? "Sync interrupted. Will retry while open." : "Sync interrupted. Retry in Private sync."}
+            {failure === "retry" && automatic && <button disabled={busy || !online}
+              onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}
+          </div>}
+          <BackupPanel rows={data.rows} apply={backup =>
+            change(d => ({ ...d, rows: mergeBackup(d.rows, backup).rows }))}/>
+          <OfflineAccess/>
         </footer>
       </main>
       <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">
         {edit && (
           <form
             key={edit.id}
+            onChange={event=>{
+              if (edit.revision || edit.event || !["plan","due","count","repeat"].includes(event.target.getAttribute("name") ?? "")) return;
+              warn("");
+              const fields = new FormData(event.currentTarget);
+              const interval = Number(fields.get("repeat"));
+              if (!interval) return describeSeries("");
+              function instant(name:string, label:string) {
+                const value = String(fields.get(name) ?? "");
+                if (!value) return null;
+                try { return toUtc(value.slice(0,10),value.slice(11,16)); }
+                catch { throw Error(label+" needs a unique Tallinn time. Choose another hour."); }
+              }
+              try {
+                const items = repeat([], {...edit,title:"Preview",plannedAt:instant("plan","Planned start"),
+                  dueAt:instant("due","Deadline")},interval,Number(fields.get("count")));
+                const last = items[items.length-1];
+                describeSeries(items.length+" occurrences · Last start "+local(last.plannedAt).replace("T"," ")+
+                  (last.dueAt ? " · Last deadline "+local(last.dueAt).replace("T"," ") : "")+" Tallinn");
+              } catch (e) {
+                describeSeries(e instanceof Error ? e.message : "Check the schedule.");
+              }
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -599,6 +868,8 @@ function App() {
                   ...edit,
                   title: field("title"),
                   nextStep: field("step") || null,
+                  area: field("area") || undefined,
+                  estimateMinutes: field("estimate") ? Number(field("estimate")) : undefined,
                   plannedAt: instant("plan"),
                   dueAt: instant("due"),
                 }, Number(field("repeat")), Number(field("count")));
@@ -656,6 +927,18 @@ function App() {
                 />
               </label>
             )}
+            {!edit.event && (
+              <details className="task-fields" open={!!(edit.area || edit.estimateMinutes)}>
+                <summary>Area and estimate</summary>
+                <label>Area
+                  <input name="area" maxLength={60} defaultValue={edit.area ?? ""} placeholder="Study, home, work…" />
+                </label>
+                <label>Estimate in minutes
+                  <input name="estimate" type="number" inputMode="numeric" min="1" step="1"
+                    defaultValue={edit.estimateMinutes ?? ""} />
+                </label>
+              </details>
+            )}
             {!edit.event && !edit.revision && (
               <div className="repeat">
                 <label>Repeat
@@ -668,23 +951,34 @@ function App() {
                 <label>Total occurrences (2–52)
                   <input name="count" type="number" step="any" defaultValue="4"/>
                 </label>
+                {seriesPreview && <small role="status">{seriesPreview}</small>}
                 <small>Each occurrence can be edited and completed separately.</small>
               </div>
             )}
             {error && <p role="alert">{error}</p>}
             <button className="primary">Save</button>
+            {edit.revision > 0 && <div className="actions delete">
+              <button type="button" onClick={() => discard(edit)}>
+                <Trash2 size={16} />
+                Delete {edit.event ? "event" : "task"}
+              </button>
+              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => discard(edit, true)}>
+                Delete this and {seriesFrom(rows, edit).length - 1} later
+              </button>}
+            </div>}
           </form>
         )}
       </dialog>
     </>
   );
-  function order(a: Entry, b: Entry) {
+  function order(a: CalendarEntry, b: CalendarEntry) {
+    if (!a.plannedAt || !b.plannedAt) return Number(!!a.plannedAt) - Number(!!b.plannedAt);
     return a.plannedAt!.localeCompare(b.plannedAt!);
   }
-  function block(t: Entry) {
+  function block(t: CalendarEntry) {
     if (t.id.startsWith("import:")) return (
       <div className="block fixed" key={t.id}>
-        <small>{timeKey(t.plannedAt!)} · Read only</small>{t.title}
+        <small>{t.allDay ? "All day" : timeKey(t.plannedAt!)} · Read only</small>{t.title}
       </div>
     );
     return (
@@ -703,7 +997,17 @@ function App() {
     );
   }
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// Read once before starting, so damaged or blocked storage never leaves an empty page.
+function damaged() {
+  try {
+    const raw = localStorage.getItem(key);
+    try { if (raw) readable(raw); }
+    catch { return { raw }; }
+  } catch { return { raw: null }; }
+}
+const problem = damaged();
+createRoot(document.getElementById("root")!).render(
+  problem ? <Recovery storageKey={key} raw={problem.raw}/> : <App />);
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {

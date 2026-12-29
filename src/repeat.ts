@@ -13,19 +13,19 @@ export function repeat(rows: Entry[], first: Entry, interval: number, count: num
 
   let result = save(rows, first);
   for (let i = 1; i < count; i++) {
-    function shift(instant: string) {
+    function shift(instant: string, label: string) {
       const day = addDays(dayKey(instant), i * interval);
       try {
         return toUtc(day, timeKey(instant));
       } catch {
-        throw Error("Choose another time. " + day + " has a skipped or repeated hour.");
+        throw Error(label + " at " + timeKey(instant) + " on " + day + " is skipped or repeated in Tallinn. Choose another time.");
       }
     }
     result = save(result, {
       ...first,
       id: first.id + ":" + i,
-      plannedAt: shift(first.plannedAt),
-      dueAt: first.dueAt && shift(first.dueAt),
+      plannedAt: shift(first.plannedAt, "Planned start"),
+      dueAt: first.dueAt && shift(first.dueAt, "Deadline"),
     });
   }
   return result;

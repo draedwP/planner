@@ -1,6 +1,23 @@
 import { toUtc } from "./calendar.ts";
 import type { Change, Task } from "./check-in.ts";
 
+// Keep only the current binding on this device. Never persist reply text or approval.
+export function handoffToken(slot: string, task: Task,
+  storage: () => Pick<Storage,"getItem"|"setItem"> = () => localStorage) {
+  const key = "daymark.handoff";
+  const target = JSON.stringify([slot,task.id,task.revision]);
+  try {
+    const previous = JSON.parse(storage().getItem(key) || "null");
+    if (previous?.target === target && typeof previous.token === "string" &&
+        /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(previous.token))
+      return previous.token as string;
+  } catch { /* Missing or damaged local state can be replaced. */ }
+  const token = crypto.randomUUID();
+  try { storage().setItem(key,JSON.stringify({target,token})); }
+  catch { /* Keep this card usable even when persistence is blocked. */ }
+  return token;
+}
+
 export function question(slot: string, token: string) {
   return [
     "Daymark " + slot + " in Europe/Tallinn. Ask me in my language: " +

@@ -30,3 +30,12 @@ test("reject incomplete, excessive or impossible series atomically", () => {
   assert.throws(() => repeat(rows, { ...other, plannedAt: "2027-03-27T01:30:00Z" }, 1, 3), /2027-03-28/);
   assert.deepEqual(rows, [first]);
 });
+
+test("identify the affected field and date for both Tallinn clock changes", () => {
+  for (const [day, hour, transition] of [["2027-03-27","01","2027-03-28"],["2027-10-30","00","2027-10-31"]]) {
+    const plan = day+"T06:00:00.000Z";
+    const bad = day+"T"+hour+":30:00.000Z";
+    assert.throws(()=>repeat([], {...first,plannedAt:plan,dueAt:bad},1,2),new RegExp("Deadline.*03:30.*"+transition));
+    assert.throws(()=>repeat([], {...first,plannedAt:bad,dueAt:null},1,2),new RegExp("Planned start.*03:30.*"+transition));
+  }
+});

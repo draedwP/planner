@@ -4,13 +4,13 @@ import type { Change } from "./check-in.ts";
 import { toUtc } from "./calendar.ts";
 import type { Entry } from "./plan.ts";
 
-export function DailyCard({ task, slot, submit }: {
-  task: Entry; slot: string; submit: (change: Change) => void;
+export function DailyCard({ task, slot, openServer, submit }: {
+  openServer?: () => void; task: Entry; slot: string; submit: (change: Change) => void;
 }) {
   const [action, choose] = useState("");
   const [invalid, warn] = useState(false);
   const morning = slot.endsWith("Morning");
-  return <section>
+  return <section id="daily-card" tabIndex={-1}>
     <b>{morning ? "Morning" : "Evening"} check-in</b>
     <h3>{morning ? "What’s the smallest first step?" : "How far did you get?"}</h3>
     <p style={{overflowWrap:"anywhere"}}>{task.title}</p>
@@ -40,6 +40,7 @@ export function DailyCard({ task, slot, submit }: {
       {invalid && <p role="alert">Choose a valid, unambiguous Tallinn time.</p>}
       {action && <button className="primary">Save check-in</button>}
     </form>
+    {openServer && <button onClick={openServer}>Use ChatGPT across devices</button>}
     <Handoff task={task} slot={slot} submit={submit}/>
   </section>;
 }
