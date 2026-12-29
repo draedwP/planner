@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeBackup, encodeBackup, mergeBackup, readable } from "../src/backup.ts";
+import { backupRows, decodeBackup, encodeBackup, mergeBackup, readable } from "../src/backup.ts";
 import { remove, type Entry } from "../src/plan.ts";
 
 const saved = "2027-01-04T08:00:00.000Z";
@@ -12,6 +12,12 @@ test("a backup returns every field unchanged",()=>{
   const back = decodeBackup(encodeBackup(rows,saved));
   assert.deepEqual(back,{savedAt:saved,rows});
   assert.deepEqual(mergeBackup([],back.rows),{rows:rows.slice(0,2),added:2,kept:0});
+});
+test("task-only backups leave manual events out unless explicitly included",()=>{
+  const task = row("task");
+  const event = { ...row("event"), event:true, plannedAt:"2027-01-12T10:00:00.000Z" };
+  assert.deepEqual(backupRows([task,event]).map(item=>item.id),["task"]);
+  assert.deepEqual(backupRows([task,event],true).map(item=>item.id),["task","event"]);
 });
 test("restoring twice adds nothing and current work always wins",()=>{
   const current = [row("a",{revision:3,done:true}),...remove([row("b")],[row("b")]),row("c")];
