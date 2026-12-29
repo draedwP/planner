@@ -46,6 +46,17 @@ This check covers startup files only. It does not back up task data, verify
 device notification delivery or guarantee that the browser will retain files
 after storage cleanup. Run it in the installed app as well as the browser.
 
+## Back up and restore tasks
+
+Expand **Back up and restore** in the footer to download tasks and manual events as a
+JSON file. The file is readable text, so store it privately. Restoring shows a preview
+and only adds items that are missing. It never replaces, reopens or undeletes a current
+item. With private sync, sync first and restore afterwards.
+
+If the saved data on a device cannot be read, Daymark opens a recovery screen instead
+of the planner. You can save a copy of the damaged data, restore a backup or start
+empty and sync. The damaged data stays in browser storage under a separate name.
+
 ## Recover a check-in after a connection loss
 
 If confirmation is uncertain, reconnect using the same browser profile or

@@ -26,13 +26,18 @@ import { exchange, reconcile, publishTimes, type SharedTimes } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { readPending, pendingKey } from "./pending.ts";
 import { ServerReply } from "./ServerReply.tsx";
+import { BackupPanel } from "./BackupPanel.tsx";
+import { Recovery } from "./Recovery.tsx";
+import { mergeBackup, readable } from "./backup.ts";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
 type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) : { rows: [], timer: null };
+  if (!raw) return { rows: [], timer: null };
+  try { return readable(raw); }
+  catch { throw Error("The saved tasks on this device can’t be read. Reload Daymark to recover them."); }
 }
 function answeredSlot(data: Data, current = period(new Date().toISOString(),data.morning,data.evening)) {
   return current && data.confirmed?.includes(current) ? current : data.answered;
@@ -274,7 +279,7 @@ function App() {
     String(left % 60).padStart(2, "0");
   useEffect(() => {
     const refresh = () => {
-      set(read());
+      try { set(read()); } catch (e) { warn(e instanceof Error ? e.message : "Could not read saved tasks."); }
       tick(Date.now());
     };
     const i = setInterval(() => tick(Date.now()), timer ? 1000 : 15000);
@@ -798,6 +803,8 @@ function App() {
             {failure === "retry" && automatic && <button disabled={busy || !online}
               onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}
           </div>}
+          <BackupPanel rows={data.rows} apply={backup =>
+            change(d => ({ ...d, rows: mergeBackup(d.rows, backup).rows }))}/>
           <OfflineAccess/>
         </footer>
       </main>
@@ -946,7 +953,17 @@ function App() {
     );
   }
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// Read once before starting, so damaged or blocked storage never leaves an empty page.
+function damaged() {
+  try {
+    const raw = localStorage.getItem(key);
+    try { if (raw) readable(raw); }
+    catch { return { raw }; }
+  } catch { return { raw: null }; }
+}
+const problem = damaged();
+createRoot(document.getElementById("root")!).render(
+  problem ? <Recovery storageKey={key} raw={problem.raw}/> : <App />);
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {
