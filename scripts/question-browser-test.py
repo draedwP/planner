@@ -5,7 +5,9 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-    for width, lost in [(390,False),(1280,False),(390,True),(1280,True)]:
+    for width, case in [(390,"normal"),(1280,"normal"),(390,"lost"),(1280,"lost"),(1280,"move")]:
+        lost = case=="lost"
+        move = case=="move"
         owner, reader = secrets.token_hex(32), secrets.token_hex(32)
         url = "http://127.0.0.1:4198"
         env = dict(PATH=os.environ["PATH"], PORT="4198", DAYMARK_DB=":memory:",
@@ -29,6 +31,9 @@ with sync_playwright() as pw:
                 page.get_by_text(label, exact=True).click()
             click("Add task")
             page.locator("[name=title]").fill("Practice")
+            if move:
+                page.locator("[name=plan]").fill("2020-01-01T10:00")
+                page.locator("[name=due]").fill("2035-01-01T10:00")
             click("Area and estimate")
             page.locator("[name=area]").fill("Example area")
             page.locator("[name=estimate]").fill("35")
@@ -42,15 +47,63 @@ with sync_playwright() as pw:
             prompt = get("question",reader).json()["prompt"]
             assert "Example area" not in prompt and "Practice" not in prompt
             token = next(line.split()[0] for line in prompt.splitlines() if line.endswith(" DONE"))
-            click("Reply to a server check-in")
+            date, period = prompt.split()[1:3]
+            hour = "10" if period=="Morning" else "19"
+            page.clock.set_fixed_time(date+"T"+hour+":00:00Z")
+            page.reload()
+            page.evaluate("""slot=>window.dispatchEvent(new CustomEvent("daymark-reminder",
+                {detail:{target:"check-in",tag:"check-in:"+slot}}))""",date+" "+period)
+            click("Use ChatGPT across devices")
+            assert page.locator("[name=access]").evaluate("el=>el===document.activeElement")
+            click("Load server question")
+            page.get_by_text("Enter your private sync key first.",exact=True).wait_for()
+            page.locator("[name=access]").fill(owner)
+            page.route("**/api/question/current",lambda r:r.abort(),times=1)
+            click("Load server question")
+            page.get_by_text("Could not load the question",exact=False).wait_for()
+            stale = get("question/current",owner).json()
+            stale["task"]["revision"] += 1
+            page.route("**/api/question/current",lambda r:r.fulfill(json=stale),times=1)
+            click("Load server question")
+            page.get_by_text("Sync first and check the main task",exact=False).wait_for()
+            question = page.get_by_label("Server question for ChatGPT",exact=True)
+            assert not question.count()
+            click("Load server question")
+            assert question.input_value()==prompt
+            assert token not in page.evaluate("JSON.stringify(localStorage)")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert get("tasks",owner).json()["version"]==1
+            if not lost:
+                source = page
+                page = browser.new_page(viewport={"width":1280 if width==390 else 390,"height":844})
+                page.set_default_timeout(5000)
+                page.clock.set_fixed_time(date+"T"+hour+":00:00Z")
+                page.goto(url)
+                click("Private sync · Europe/Tallinn")
+                page.locator("[name=access]").fill(owner)
+                click("Sync now")
+                page.get_by_text("Verified 1 items").wait_for()
+                click("Use ChatGPT across devices")
+                source.close()
             field = page.get_by_label("Server check-in reply")
             field.fill(token+" DONE")
+            def wrong_period(route):
+                preview = route.fetch().json()
+                preview["slot"] = "2001-01-01 Morning"
+                route.fulfill(json=preview)
+            page.route("**/api/question",wrong_period,times=1)
             click("Review server reply")
-            page.get_by_text("Practice · Mark complete").wait_for()
-            field.fill(token+" NEXT Revise")
+            page.get_by_text("Sync first and check that Today",exact=False).wait_for()
             assert not page.get_by_text("Confirm server change").count()
             click("Review server reply")
-            page.get_by_text("Practice · Keep open").wait_for()
+            page.get_by_text("Practice · Mark complete").wait_for()
+            if move:
+                field.fill(token+" MOVE "+date+" 14:30")
+            else:
+                field.fill(token+" NEXT Revise")
+            assert not page.get_by_text("Confirm server change").count()
+            click("Review server reply")
+            page.get_by_text("Practice · Move to" if move else "Practice · Keep open").wait_for()
             assert get("tasks",owner).json()["version"] == 1
             if lost:
                 # The connection can fail before the server sees any write.
@@ -111,7 +164,7 @@ with sync_playwright() as pw:
                 click("Check saved result")
                 assert uploads==[1]
             page.get_by_text("Verified on the server").wait_for()
-            page.wait_for_function("JSON.parse(localStorage['daymark.local.1']).rows[0].nextStep === 'Revise'")
+            page.wait_for_function("JSON.parse(localStorage['daymark.local.1']).rows[0].revision === 2")
             if lost:
                 observer.get_by_text("Check-in awaiting verification",exact=True).wait_for(state="detached")
                 observer.close()
@@ -122,6 +175,15 @@ with sync_playwright() as pw:
             assert token not in page.evaluate("JSON.stringify(localStorage)")
             row = get("tasks",owner).json()["rows"][0]
             assert not row["done"] and row["revision"] == 2
+            if move:
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+                start = datetime.fromisoformat(row["plannedAt"].replace("Z","+00:00"))
+                assert start.astimezone(ZoneInfo("Europe/Tallinn")).strftime("%Y-%m-%d %H:%M")==date+" 14:30"
+                assert row["dueAt"]=="2035-01-01T08:00:00.000Z" and row["moves"]==1
+            else:
+                assert row["nextStep"]=="Revise"
+            assert page.evaluate("JSON.parse(localStorage['daymark.local.1']).rows[0]")==row
             assert get("question",reader).status == 204
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             # A second device should not ask the same question after pulling the task.
@@ -145,7 +207,7 @@ with sync_playwright() as pw:
             other.reload()
             other.locator("#daily-card").wait_for()
             other.close()
-            print(width, "lost response" if lost else "normal", "preview, edit, confirmation and verified sync passed")
+            print(width, case, "preview, edit, confirmation and verified sync passed")
             context.close()
         finally:
             server.terminate()

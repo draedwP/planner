@@ -138,6 +138,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                   and not page.locator("dialog").evaluate("d => d.open"))
         with app([task("a")], now=morning) as page:
             page.keyboard.press("n")
+            page.locator("dialog[open]").wait_for()
             check("the n shortcut still opens the editor", page.locator("dialog").evaluate("d => d.open"))
 
         with app([task("a"), task("b")]) as page:

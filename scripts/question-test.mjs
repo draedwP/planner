@@ -18,7 +18,10 @@ try {
     try { if ((await api("question",reader)).status===204) break; } catch {}
   }
   assert.equal((await api("question",reader)).status,204);
-  for(const path of ["tasks","push","check-in"])
+  assert.equal((await api("question/current",owner)).status,204);
+  assert.equal((await api("question/current",owner,"PUT")).status,405);
+  assert.equal((await api("question",owner)).status,401);
+  for(const path of ["question/current","tasks","push","check-in"])
     assert.equal((await api(path,reader)).status,401);
   assert.equal((await api("question",reader,"POST","DONE")).status,401);
   const shared = {morning:"00:00",evening:"20:30",revision:0};
@@ -30,6 +33,9 @@ try {
   assert.deepEqual(Object.keys(body),["prompt"]);
   assert.ok(!body.prompt.includes("fixture"));
   const reply = body.prompt.match(/[a-f0-9]{32} DONE/)[0];
+  const card = await api("question/current",owner);
+  assert.equal(card.headers.get("cache-control"),"no-store");
+  assert.deepEqual(await card.json(),{task:rows[0],slot:body.prompt.split(" ").slice(1,3).join(" "),token:reply.split(" ")[0]});
   const {change:preview,receipt} = await (await api("question",owner,"POST",reply)).json();
   assert.deepEqual(preview,{id:"fixture",expectedRevision:1,kind:"complete"});
   assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows,shared});
@@ -42,6 +48,7 @@ try {
   assert.deepEqual(await (await api("tasks",owner)).json(),{version:1,rows,shared});
   assert.equal((await save()).status,200);
   assert.equal((await save()).status,409);
+  assert.equal((await api("question/current",owner)).status,204);
   assert.equal((await api("question",owner,"POST",reply)).status,409);
   const saved = await (await api("tasks",owner)).json();
   assert.equal(saved.version,2);

@@ -1,4 +1,5 @@
-import { useState, type RefObject } from "react";
+import { question } from "./handoff.ts";
+import { useEffect, useState, type RefObject } from "react";
 import type { Change } from "./check-in.ts";
 import type { Entry } from "./plan.ts";
 import { reserve, release, resultDigest, readPending, type Pending } from "./pending.ts";
@@ -6,20 +7,52 @@ import { answer } from "./daily.ts";
 import { dayKey, timeKey } from "./calendar.ts";
 
 type Preview = {change:Change; receipt:string; task:Entry; slot:string};
-export function ServerReply({access, current, refresh, uncertain, remember}:{
+export function ServerReply({panel,slot,main,access, current, refresh, uncertain, remember}:{
+  panel:RefObject<HTMLDetailsElement|null>;
+  slot:string|null;
+  main?:Entry;
   uncertain:Pending|null;
   remember:(value:Pending|null)=>void;
   access:RefObject<HTMLInputElement|null>;
-  current:()=>Entry|undefined;
+  current:(expectedSlot:string)=>Entry|undefined;
   refresh:(token:string,slot:string,saved:Entry)=>Promise<void>;
 }) {
   const [reply, edit] = useState("");
   const [preview, show] = useState<Preview|null>(null);
   const [note, report] = useState("");
   const [busy, pending] = useState(false);
-  function check(task:Entry) {
-    if (JSON.stringify(current()) !== JSON.stringify(task))
-      throw Error("Sync first and check that Today shows the same main task.");
+  const [prompt, setPrompt] = useState("");
+  useEffect(()=>{
+    setPrompt("");
+    show(null);
+  },[slot,main?.id,main?.revision]);
+  async function loadQuestion() {
+    const key = access.current?.value;
+    if (!key) return report("Enter your private sync key first.");
+    pending(true);
+    setPrompt("");
+    report("");
+    try {
+      const response = await fetch("/api/question/current",{
+        redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000),
+        headers:{Authorization:"Bearer "+key},
+      });
+      if (response.status===204) return report("No open server question. Sync to refresh Today.");
+      if (response.status===404) return report("Question bridge unavailable. Use the local check-in on Today.");
+      if (!response.ok) return report("Check your private sync key and try again.");
+      const card = await response.json();
+      if (access.current?.value!==key || !slot || card.slot!==slot ||
+          !card.task || JSON.stringify(current(slot))!==JSON.stringify(card.task) ||
+          typeof card.token!=="string" || !/^[a-f0-9]{32}$/.test(card.token))
+        return report("Sync first and check the main task and check-in times on Today.");
+      setPrompt(question(slot,card.token));
+    } catch {
+      report("Could not load the question. Reconnect and try again.");
+    } finally { pending(false); }
+  }
+  function check(task:Entry, expectedSlot:string) {
+    if (!task || JSON.stringify(current(expectedSlot)) !== JSON.stringify(task))
+      throw Error("Sync first and check that Today shows the same task and check-in period.");
   }
   async function verified(token:string, record:Pending, slot:string, task:Entry) {
     if (await resultDigest(record.receipt,slot,task)!==record.digest)
@@ -64,7 +97,8 @@ export function ServerReply({access, current, refresh, uncertain, remember}:{
       let record:Pending|undefined;
       if (confirm) {
         const [expected] = answer([confirm.task],confirm.change);
-        record = await reserve(confirm.receipt,confirm.slot,expected,()=>check(confirm.task));
+        record = await reserve(confirm.receipt,confirm.slot,expected,()=>check(confirm.task,confirm.slot));
+        setPrompt("");
         remember(record);
       }
       const response = await fetch("/api/question",{
@@ -79,7 +113,7 @@ export function ServerReply({access, current, refresh, uncertain, remember}:{
         "Check the reply, sync key and current check-in time. Sync before retrying.");
       const result = await response.json();
       if (!confirm) {
-        check(result.task);
+        check(result.task,result.slot);
         answer([result.task],result.change);
         show(result);
         return;
@@ -90,10 +124,22 @@ export function ServerReply({access, current, refresh, uncertain, remember}:{
     } finally { pending(false); }
   }
   const action = preview?.change;
-  return <details className="handoff">
+  return <details ref={panel} className="handoff">
     <summary>Reply to a server check-in</summary>
     {uncertain && <p>Enter your private sync key to check the previous confirmation.</p>}
-    {!uncertain && <p>For a question from your private server. Sync first, then paste the single reply line.</p>}
+    {!uncertain && <>
+      <p>Sync first. Load a question or paste a server reply from another device.</p>
+      <button disabled={busy || !!reply.trim()} onClick={loadQuestion}>Load server question</button>
+      {prompt && <>
+        <p>Copy only this question into ChatGPT. It omits task details. Paste the single reply line on either synced device.</p>
+        <textarea readOnly aria-label="Server question for ChatGPT" value={prompt} rows={4}/>
+        <button onClick={async ()=>{
+          try { await navigator.clipboard.writeText(prompt); report("Question copied."); }
+          catch { report("Select the question and copy it manually."); }
+        }}>Copy server question</button>
+        <a className="chat-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+      </>}
+    </>}
     <textarea aria-label="Server check-in reply" disabled={busy || !!uncertain} maxLength={512} value={reply}
       onChange={e=>{edit(e.target.value);show(null);report("");}}/>
     {uncertain ? <div>

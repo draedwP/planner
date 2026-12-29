@@ -59,15 +59,17 @@ createServer(async (req,res) => {
   res.setHeader("X-Content-Type-Options","nosniff");
   try {
     const status = req.url === "/api/question/status";
-    if (questionKey && (req.url === "/api/question" || status)) {
-      const reading = !status && req.method === "GET";
+    const ownerCard = req.url === "/api/question/current";
+    if (questionKey && (req.url === "/api/question" || status || ownerCard)) {
+      const reading = req.url === "/api/question" && req.method === "GET";
       const required = reading ? Buffer.from("Bearer " + questionKey) : expected;
       const supplied = Buffer.from(req.headers.authorization || "");
       if (supplied.length !== required.length || !timingSafeEqual(supplied,required)) return fail(401);
+      if (ownerCard && req.method !== "GET") return fail(405);
       if (status && req.method !== "POST") return fail(405);
-      if (!reading && req.method !== "POST" && req.method !== "PUT") return fail(405);
+      if (!reading && !ownerCard && req.method !== "POST" && req.method !== "PUT") return fail(405);
       const parts = [];
-      if (!reading) {
+      if (!reading && !ownerCard) {
         let bytes = 0;
         for await (const chunk of req) {
           bytes += chunk.length;
@@ -89,9 +91,11 @@ createServer(async (req,res) => {
         return;
       }
       const card = currentQuestion(rows,new Date(),key,times);
-      if (!card || answered.get(card.slot)) return fail(reading ? 204 : 409);
+      if (!card || answered.get(card.slot)) return fail(reading || ownerCard ? 204 : 409);
       res.setHeader("Content-Type","application/json");
-      if (reading) {
+      if (ownerCard) {
+        res.end(JSON.stringify({slot:card.slot,task:card.task,token:card.token}));
+      } else if (reading) {
         res.end(JSON.stringify({prompt:card.prompt}));
       } else if (req.method === "POST") {
         const change = card.preview(body);

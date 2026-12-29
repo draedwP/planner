@@ -208,6 +208,7 @@ function App() {
   const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
+  const replyPanel = useRef<HTMLDetailsElement>(null);
   const [questionTag, setQuestionTag] = useState("");
   const outdated = questionTag && (!main || !slot || answeredSlot(data,slot)===slot ||
     questionTag.replace(/#\d+$/, "")!=="check-in:"+slot);
@@ -514,6 +515,15 @@ function App() {
               </section>}
               {main && slot && answeredSlot(data,slot) !== slot && (
                 <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
+                  openServer={data.synced ? ()=>{
+                    const panel = replyPanel.current;
+                    const parent = panel?.parentElement?.closest("details");
+                    if (!panel || !parent) return;
+                    parent.open = panel.open = true;
+                    const target = access.current?.value ? panel.querySelector("summary") : access.current;
+                    target?.focus();
+                    target?.scrollIntoView({block:"center"});
+                  } : undefined}
                   submit={changeRequest => change(d => {
                     if (answeredSlot(d,slot) === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
                       throw Error("This check-in has closed.");
@@ -728,8 +738,11 @@ function App() {
               report("Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
-            <ServerReply uncertain={receipt} remember={setReceipt} access={access} current={()=>{
+            <ServerReply panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
+              main={main} uncertain={receipt} remember={setReceipt} access={access} current={expectedSlot=>{
               const d = read();
+              const live = period(new Date().toISOString(),d.morning,d.evening);
+              if (!live || live!==expectedSlot || answeredSlot(d,live)===live) return;
               if (JSON.stringify(d.rows)!==JSON.stringify(d.synced)) return;
               return d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
             }} refresh={async (token,answered,saved)=>{
