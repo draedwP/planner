@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Check,
   Play,
+  Trash2,
   X,
   Flag,
   LockKeyhole,
@@ -17,7 +18,7 @@ import {
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
 import { deadlineTarget } from "./reminders/target.ts";
-import { taskDetails, todayPlan, type Entry } from "./plan.ts";
+import { remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
@@ -25,13 +26,18 @@ import { exchange, reconcile, publishTimes, type SharedTimes } from "./sync.ts";
 import { answer, period } from "./daily.ts";
 import { readPending, pendingKey } from "./pending.ts";
 import { ServerReply } from "./ServerReply.tsx";
+import { BackupPanel } from "./BackupPanel.tsx";
+import { Recovery } from "./Recovery.tsx";
+import { mergeBackup, readable } from "./backup.ts";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
 type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) : { rows: [], timer: null };
+  if (!raw) return { rows: [], timer: null };
+  try { return readable(raw); }
+  catch { throw Error("The saved tasks on this device can’t be read. Reload Daymark to recover them."); }
 }
 function answeredSlot(data: Data, current = period(new Date().toISOString(),data.morning,data.evening)) {
   return current && data.confirmed?.includes(current) ? current : data.answered;
@@ -86,7 +92,7 @@ function App() {
   },[]);
   const [seriesPreview, describeSeries] = useState("");
   const [syncStatus, report] = useState("");
-  const [failure, setFailure] = useState<"paused" | "retry" | null>(null);
+  const [failure, setFailure] = useState<"paused" | "retry" | "history" | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -128,7 +134,7 @@ function App() {
     } finally { setSharing(false); }
   }
   const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
-  async function sync(token: string, activate = false) {
+  async function sync(token: string, activate = false, merge = false) {
     if (running.current) return false;
     running.current = true;
     pending(true);
@@ -141,7 +147,7 @@ function App() {
         const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
           navigator.locks.request(key, () => {
             localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
-          }), (slots,times) => { confirmed = slots; incoming = times; });
+          }), (slots,times) => { confirmed = slots; incoming = times; }, merge);
         await navigator.locks.request(key, () => {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
@@ -154,14 +160,15 @@ function App() {
         });
         setFailure(null);
         if (activate) enable(true);
-        report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
+        report("Verified " + synced.filter(t => !t.deleted).length + " items at " + timeKey(new Date().toISOString()));
       });
       return true;
     } catch (e) {
       const retryable = e instanceof Error && e.name === "SyncRetry";
       if (!retryable) enable(false);
-      setFailure(retryable ? "retry" : "paused");
-      report(e instanceof Error && (retryable || e.name === "SyncPaused") ?
+      const history = e instanceof Error && e.name === "SyncHistory";
+      setFailure(retryable ? "retry" : history ? "history" : "paused");
+      report(e instanceof Error && (retryable || history || e.name === "SyncPaused") ?
         e.message : "Sync paused. Check local storage. Local edits kept.");
       return false;
     } finally { running.current = false; pending(false); }
@@ -191,7 +198,9 @@ function App() {
     return () => clearTimeout(timeout);
   }, [automatic, dirty, data.rows]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { rows, timer, snapshot } = data;
+  const { timer, snapshot } = data;
+  const rows = data.rows.filter(t => !t.deleted);
+  const [deleted, offerUndo] = useState<Entry[]>([]);
   const calendar = snapshot ? rows.concat(snapshot.events) : rows;
   const [preview, stage] = useState<Snapshot | null>(null);
   function replaceSnapshot(next?: Snapshot) {
@@ -271,7 +280,7 @@ function App() {
     String(left % 60).padStart(2, "0");
   useEffect(() => {
     const refresh = () => {
-      set(read());
+      try { set(read()); } catch (e) { warn(e instanceof Error ? e.message : "Could not read saved tasks."); }
       tick(Date.now());
     };
     const i = setInterval(() => tick(Date.now()), timer ? 1000 : 15000);
@@ -320,8 +329,10 @@ function App() {
         open((current) => (current === edit ? null : current));
         tick(Date.now());
       });
+      return true;
     } catch (e) {
       warn(e instanceof Error ? e.message : "Could not save on this device.");
+      return false;
     }
   }
   function update(item: Entry, interval = 0, count = 1) {
@@ -330,6 +341,19 @@ function App() {
       rows: repeat(d.rows, item, interval, count),
       timer: item.done && d.timer?.id === item.id ? null : d.timer,
     }));
+  }
+  // Match the item as shown in the editor, so a newer version is never deleted unseen.
+  async function discard(item: Entry, later = false) {
+    const items = (later ? seriesFrom(rows, item) : [item]).map(t => t.id === item.id ? item : t);
+    if (!await change((d) => ({
+      ...d,
+      rows: remove(d.rows, items),
+      timer: items.some(t => t.id === d.timer?.id) ? null : d.timer,
+    }))) return;
+    offerUndo(items);
+  }
+  async function undo() {
+    if (await change((d) => ({ ...d, rows: restore(d.rows, deleted) }))) offerUndo([]);
   }
   function focus(minutes: number) {
     change((d) => {
@@ -444,6 +468,11 @@ function App() {
           )}
         </div>
         {!edit && error && <p role="alert">{error}</p>}
+        {!edit && deleted.length > 0 && <div className="undo" role="status">
+          <span>{deleted.length > 1 ? "Deleted " + deleted.length + " items" : "Deleted “" + deleted[0].title + "”"}</span>
+          <button onClick={undo}>Undo</button>
+          <button aria-label="Dismiss undo" onClick={() => offerUndo([])}><X size={17} /></button>
+        </div>}
         <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>answeredSlot(read())}/>
         {page === "Today" && (
           <div className="grid">
@@ -668,8 +697,9 @@ function App() {
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
               <p>Local snapshot of all-day events and timed starts. Import again to refresh.
-                Simple daily and weekly repeats need a COUNT of up to 366.
-                Complex rules, edited series and unsupported times are skipped. Up to 2,000 repeat dates per file.</p>
+                Daily and weekly repeats without a fixed count show up to six months ahead.
+                Monthly and yearly repeats and unclear times are skipped. Up to 2,000 repeat dates per file.</p>
+              {snapshot?.importedAt && <p>Imported {stamp(snapshot.importedAt)}. Later changes in your calendar are not included.</p>}
               <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
                 onChange={async e => {
                   const input = e.currentTarget;
@@ -681,7 +711,7 @@ function App() {
                   warn("");
                   try {
                     if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
-                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID() });
+                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID(), importedAt: new Date().toISOString() });
                   } catch (error) {
                     warn(error instanceof Error ? error.message : "Cannot read calendar.");
                   } finally {
@@ -775,18 +805,27 @@ function App() {
               await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
             }}/>
             <p role="status">{syncStatus}</p>
+            {failure === "history" && <div>
+              <p>This happens after the server database is replaced or restored. Merging adds this device’s
+                tasks and keeps the latest version of each. Where versions differ, the other one becomes a Conflict task to review.</p>
+              <button disabled={busy || !online} onClick={()=>{
+                if (access.current?.reportValidity()) void sync(access.current.value,false,true);
+              }}>Merge this device with the server</button>
+            </div>}
             <PushSettings key={data.shared?.revision} access={access}/>
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
-          {!automatic && <small>{!data.synced ? "Saved locally" : JSON.stringify(rows) === JSON.stringify(data.synced) ? "Local copy · manual sync" : "Local changes pending"}</small>}
+          {!automatic && <small>{!data.synced ? "Saved locally" : !dirty ? "Local copy · manual sync" : "Local changes pending"}</small>}
           {data.verifiedAt && <small>Last verified sync · {local(data.verifiedAt)} Tallinn</small>}
           {!online && <small role="status">Offline · {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
           {failure && <div role="status">
-            {failure === "paused" ? "Sync paused. Open Private sync for details." :
+            {failure !== "retry" ? "Sync paused. Open Private sync for details." :
               automatic ? "Sync interrupted. Will retry while open." : "Sync interrupted. Retry in Private sync."}
             {failure === "retry" && automatic && <button disabled={busy || !online}
               onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}
           </div>}
+          <BackupPanel rows={data.rows} apply={backup =>
+            change(d => ({ ...d, rows: mergeBackup(d.rows, backup).rows }))}/>
           <OfflineAccess/>
         </footer>
       </main>
@@ -918,6 +957,15 @@ function App() {
             )}
             {error && <p role="alert">{error}</p>}
             <button className="primary">Save</button>
+            {edit.revision > 0 && <div className="actions delete">
+              <button type="button" onClick={() => discard(edit)}>
+                <Trash2 size={16} />
+                Delete {edit.event ? "event" : "task"}
+              </button>
+              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => discard(edit, true)}>
+                Delete this and {seriesFrom(rows, edit).length - 1} later
+              </button>}
+            </div>}
           </form>
         )}
       </dialog>
@@ -949,7 +997,17 @@ function App() {
     );
   }
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// Read once before starting, so damaged or blocked storage never leaves an empty page.
+function damaged() {
+  try {
+    const raw = localStorage.getItem(key);
+    try { if (raw) readable(raw); }
+    catch { return { raw }; }
+  } catch { return { raw: null }; }
+}
+const problem = damaged();
+createRoot(document.getElementById("root")!).render(
+  problem ? <Recovery storageKey={key} raw={problem.raw}/> : <App />);
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {

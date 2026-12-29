@@ -22,7 +22,10 @@ missing server history stop automatic checks. Open Private sync for details and
 restart only after resolving the issue or waiting for the limit to reset. Stop auto-sync clears the key.
 Reloading or closing the page also ends the session. Imported snapshots and timers stay local.
 A concurrent edit becomes a separate Conflict item for manual review.
-If the server database is replaced, clients with missing history stop syncing.
+If the server database is replaced or restored from an older backup, devices that
+hold newer tasks stop syncing and change nothing. To continue, open Private sync and
+choose **Merge this device with the server**, first on the device with the latest tasks.
+The latest version of each task wins and the other becomes a Conflict item to review.
 Local browser data remains on the device even if the server key is rotated.
 Only use trusted devices. No hosting or access policy is configured by this code.
 
@@ -42,6 +45,17 @@ online to let the new worker take over. Check again before going offline.
 This check covers startup files only. It does not back up task data, verify
 device notification delivery or guarantee that the browser will retain files
 after storage cleanup. Run it in the installed app as well as the browser.
+
+## Back up and restore tasks
+
+Expand **Back up and restore** in the footer to download tasks and manual events as a
+JSON file. The file is readable text, so store it privately. Restoring shows a preview
+and only adds items that are missing. It never replaces, reopens or undeletes a current
+item. With private sync, sync first and restore afterwards.
+
+If the saved data on a device cannot be read, Daymark opens a recovery screen instead
+of the planner. You can save a copy of the damaged data, restore a backup or start
+empty and sync. The damaged data stays in browser storage under a separate name.
 
 ## Recover a check-in after a connection loss
 
@@ -78,3 +92,9 @@ which to use. After an interrupted save, sync to check what reached the server.
 DAYMARK_MORNING and DAYMARK_EVENING set the initial database values only.
 Restarting retains the saved times. The schedule revision is independent of task
 versions. Changing the schedule does not send a ChatGPT message.
+
+## Browser protections
+
+The server tells browsers to load only Daymark's own files, contact only this server and
+refuse to show Daymark inside another page. Keep these response headers when adding a
+reverse proxy. `python scripts/headers-test.py` checks them after a build.

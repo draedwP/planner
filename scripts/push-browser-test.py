@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
               Object.defineProperty(ServiceWorkerRegistration.prototype,"pushManager",{get:()=>manager});
             """)
             page.goto(url)
-            page.wait_for_function("navigator.serviceWorker.controller !== null")
+            page.wait_for_function("() => navigator.serviceWorker.controller !== null")
             page.locator("footer summary").filter(has_text="Private sync").click()
             page.locator("[name=access]").fill(secret)
             page.get_by_text("Deadline alerts while closed").click()

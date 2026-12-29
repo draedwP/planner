@@ -26,13 +26,21 @@ function parseDay(day: string): number {
   return parseInstant(`${day}T00:00:00Z`);
 }
 
-function localParts(ms: number): { day: string; time: string } {
+// Calendar asks for the same instants on every redraw, and formatting them is slow.
+const known = new Map<number, Readonly<{ day: string; time: string }>>();
+
+function localParts(ms: number): Readonly<{ day: string; time: string }> {
+  const cached = known.get(ms);
+  if (cached) return cached;
   const parts = tallinn.formatToParts(ms);
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value ?? '';
-  return {
+  const result = {
     day: `${get('year').padStart(4, '0')}-${get('month')}-${get('day')}`,
     time: `${get('hour')}:${get('minute')}`,
   };
+  if (known.size >= 10_000) known.clear();
+  known.set(ms, result);
+  return result;
 }
 
 export function dayKey(iso: string): string {

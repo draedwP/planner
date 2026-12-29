@@ -1,7 +1,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { Entry } from "../src/plan.ts";
-import { exchange, reconcile } from "../src/sync.ts";
+import { exchange, reconcile, rejoin } from "../src/sync.ts";
 
 const t = { id:"x", revision:1, title:"Practice", plannedAt:null, dueAt:null,
   done:false, event:false, nextStep:null, moves:0 };
@@ -132,4 +132,38 @@ test("sync validates the shared schedule before exposing it",async t=>{
   shared.morning = "21:30";
   await assert.rejects(run(),{name:"SyncPaused"});
   assert.equal(seen.length,1);
+});
+
+const finished = {...t, revision:5, done:true};
+const older = {...t, revision:3};
+test("a server restored from an old backup cannot undo completed work",async t=>{
+  const server = serve(t,[older]);
+  await assert.rejects(exchange("key",[finished],[finished]),{name:"SyncHistory"});
+  server.rows = [{...finished, title:"Rewritten"}];
+  await assert.rejects(exchange("key",[finished],[finished]),{name:"SyncHistory"});
+  server.rows = [];
+  await assert.rejects(exchange("key",[finished],[finished]),{name:"SyncHistory"});
+  assert.equal(server.version,1);
+});
+test("merging after a server restore keeps the latest version and copies the other",async t=>{
+  const other = {...row, id:"y"};
+  const server = serve(t,[older]);
+  const attempt = () => exchange("key",[finished,other],[finished,other],[],undefined,undefined,true);
+  server.lose = true;
+  await assert.rejects(attempt(),{name:"SyncRetry"});
+  server.lose = false;
+  const rows = await attempt();
+  assert.deepEqual(rows,server.rows);
+  assert.deepEqual(rows.find(r=>r.id===finished.id),finished);
+  assert.deepEqual(rows.find(r=>r.id===other.id),other);
+  // The server's version could hold an edit made after the restore, so it stays for review.
+  const copies = rows.filter(r=>r.id.includes(":conflict:"));
+  assert.deepEqual(copies.map(r=>[r.done,r.title]),[[false,"Conflict · Practice"]]);
+});
+test("a merge accepts newer server work and keeps unsynced local edits",()=>{
+  assert.deepEqual(rejoin([row],[row],[finished]),[finished]);
+  const rows = rejoin([row],[edited],[finished]);
+  assert.deepEqual(rows[0],finished);
+  assert.equal(rows[1].nextStep,"Review");
+  assert.deepEqual(rejoin([row],[edited],[done])[0],done);
 });
