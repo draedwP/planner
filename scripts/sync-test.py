@@ -198,6 +198,48 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         a.get_by_text("Server · 08:05 and 20:05",exact=False).wait_for()
         assert a.request.get(api,headers=headers).json()["shared"]["revision"]==3
         print("Lost schedule response recovered after server restart without a second write")
+        a.get_by_text("Add task",exact=True).click()
+        a.locator("[name=title]").fill("Routine")
+        a.locator("[name=plan]").fill("2029-01-01T10:00")
+        a.locator("[name=due]").fill("2029-01-01T11:00")
+        a.locator("[name=repeat]").select_option("1")
+        a.get_by_text("Save",exact=True).click()
+        sync(a,a.request.get(api,headers=headers).json()["version"])
+        snapshot = a.request.get(api,headers=headers).json()
+        series = [r for r in snapshot["rows"] if r["title"]=="Routine"]
+        assert len(series)==4
+        for width,index in [(390,1),(1280,2)]:
+            device = browser.new_page(viewport={"width":width,"height":844})
+            device.set_default_timeout(5000)
+            device.goto(url)
+            device.get_by_text("Private sync · Europe/Tallinn",exact=True).click()
+            device.locator("[name=access]").fill(key)
+            sync(device,snapshot["version"])
+            item = series[index]
+            device.evaluate("""row=>window.dispatchEvent(new CustomEvent("daymark-reminder",
+                {detail:{target:"deadline",tag:JSON.stringify(["deadline",row.id,row.dueAt,60])}}))""",item)
+            card = device.locator("#alerted-deadline")
+            card.get_by_text("Routine",exact=True).wait_for()
+            item.update(done=True,revision=item["revision"]+1)
+            assert a.request.put(api,headers=headers,data=snapshot).ok
+            snapshot["version"]+=1
+            refresh = card.get_by_text("Sync this reminder",exact=True)
+            refresh.wait_for()
+            device.context.set_offline(True)
+            card.get_by_text("Offline",exact=False).wait_for()
+            assert refresh.is_disabled()
+            device.context.set_offline(False)
+            device.route("**/api/tasks",lambda r:r.fulfill(status=503),times=1)
+            refresh.click()
+            card.get_by_text("Sync failed",exact=False).wait_for()
+            refresh.click()
+            card.get_by_text("This deadline changed or is no longer open.").wait_for()
+            assert not card.locator(".entry").count()
+            assert device.evaluate("JSON.parse(localStorage['daymark.local.1']).rows")==snapshot["rows"]
+            assert a.request.get(api,headers=headers).json()["version"]==snapshot["version"]
+            assert device.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            device.close()
+            print(width,"stale daily occurrence, offline and sync retry passed")
         browser.close()
     finally:
         server.terminate()

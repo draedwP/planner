@@ -137,6 +137,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                   page.locator("aside input[name=value]").input_value() == "Plan next one"
                   and not page.locator("dialog").evaluate("d => d.open"))
         with app([task("a")], now=morning) as page:
+            page.wait_for_function("document.title === 'Daymark' && !!document.querySelector('#daily-card')")
             page.keyboard.press("n")
             page.locator("dialog[open]").wait_for()
             check("the n shortcut still opens the editor", page.locator("dialog").evaluate("d => d.open"))

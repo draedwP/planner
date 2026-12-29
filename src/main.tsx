@@ -547,6 +547,24 @@ function App() {
                     <span>{alerted.title}</span>
                     <small className="due">{stamp(alerted.dueAt!)}</small>
                   </button> : <p role="status">This deadline changed or is no longer open.</p>}
+                  {data.synced && <>
+                    <p role="status">{!online ? "Offline. Showing the saved copy." :
+                      busy ? "Checking deadlines…" :
+                      failure ? "Sync failed. Check your connection and private sync key, then retry." :
+                      "Showing this device’s copy. Sync to check other devices and upload local edits."}</p>
+                    <button disabled={busy || !online} onClick={()=>{
+                      const input = access.current;
+                      if (!input) return;
+                      if (input.value && input.checkValidity()) {
+                        void sync(input.value);
+                        return;
+                      }
+                      const panel = input.closest("details");
+                      if (panel) panel.open = true;
+                      input.focus();
+                      input.reportValidity();
+                    }}>Sync this reminder</button>
+                  </>}
                   <button onClick={()=>rememberAlert("")}>Close reminder</button>
                 </div>}
                 {(!alerted || alerted.id !== deadline?.id) && <>
