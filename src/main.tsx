@@ -677,8 +677,9 @@ function App() {
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
               <p>Local snapshot of all-day events and timed starts. Import again to refresh.
-                Simple daily and weekly repeats need a COUNT of up to 366.
-                Complex rules, edited series and unsupported times are skipped. Up to 2,000 repeat dates per file.</p>
+                Daily and weekly repeats without a fixed count show up to six months ahead.
+                Monthly and yearly repeats and unclear times are skipped. Up to 2,000 repeat dates per file.</p>
+              {snapshot?.importedAt && <p>Imported {stamp(snapshot.importedAt)}. Later changes in your calendar are not included.</p>}
               <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
                 onChange={async e => {
                   const input = e.currentTarget;
@@ -690,7 +691,7 @@ function App() {
                   warn("");
                   try {
                     if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
-                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID() });
+                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID(), importedAt: new Date().toISOString() });
                   } catch (error) {
                     warn(error instanceof Error ? error.message : "Cannot read calendar.");
                   } finally {
