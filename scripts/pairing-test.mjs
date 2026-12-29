@@ -25,6 +25,13 @@ try {
   if (!/^[0-9a-f]{64}$/.test(paired.token)) throw Error("Invalid device token");
   const tasks = await (await fetch(url+"/api/tasks",{headers:{Authorization:"Bearer "+paired.token}})).json();
   if (tasks.version !== 0 || !Array.isArray(tasks.rows)) throw Error("Device token could not sync");
+  const listed = await (await fetch(url+"/api/device/list",{headers:{Authorization:"Bearer "+key}})).json();
+  if (!Array.isArray(listed.devices) || listed.devices.length !== 1 || listed.devices[0].id !== paired.id)
+    throw Error("Owner device list did not include the paired device");
+  const revoked = await fetch(url+"/api/device/revoke",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:paired.id})});
+  if (revoked.status !== 204) throw Error("Device revocation failed");
+  const afterRevoke = await fetch(url+"/api/tasks",{headers:{Authorization:"Bearer "+paired.token}});
+  if (afterRevoke.status !== 401) throw Error("Revoked device token still worked");
   const replay = await fetch(url+"/api/device/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:invite.code})});
   if (replay.status !== 401) throw Error("Pairing code was reusable");
   console.log("One-time device pairing, token auth and replay protection passed");
