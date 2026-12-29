@@ -128,7 +128,7 @@ function App() {
   }
   const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
   async function sync(token: string, activate = false) {
-    if (running.current) return;
+    if (running.current) return false;
     running.current = true;
     pending(true);
     try {
@@ -155,12 +155,14 @@ function App() {
         if (activate) enable(true);
         report("Verified " + synced.length + " items at " + timeKey(new Date().toISOString()));
       });
+      return true;
     } catch (e) {
       const retryable = e instanceof Error && e.name === "SyncRetry";
       if (!retryable) enable(false);
       setFailure(retryable ? "retry" : "paused");
       report(e instanceof Error && (retryable || e.name === "SyncPaused") ?
         e.message : "Sync paused. Check local storage. Local edits kept.");
+      return false;
     } finally { running.current = false; pending(false); }
   }
   useEffect(() => {
@@ -738,7 +740,9 @@ function App() {
               report("Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
-            <ServerReply panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
+            <ServerReply online={online} syncing={busy} sync={async token=>{
+              if (await sync(token)) navigate("check-in");
+            }} panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
               main={main} uncertain={receipt} remember={setReceipt} access={access} current={expectedSlot=>{
               const d = read();
               const live = period(new Date().toISOString(),d.morning,d.evening);

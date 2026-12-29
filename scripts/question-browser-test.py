@@ -84,7 +84,21 @@ with sync_playwright() as pw:
                 click("Sync now")
                 page.get_by_text("Verified 1 items").wait_for()
                 click("Use ChatGPT across devices")
-                source.close()
+                source_field = source.get_by_label("Server check-in reply")
+                source_field.fill(token+" DONE")
+                source.get_by_text("Review server reply",exact=True).click()
+                confirm = source.get_by_text("Confirm server change",exact=True)
+                confirm.wait_for()
+                if width==1280:
+                    source.get_by_text("Auto-sync this session",exact=True).click()
+                    source.get_by_text("Stop auto-sync",exact=True).wait_for()
+                context.set_offline(True)
+                source.wait_for_function("!navigator.onLine")
+                confirm.wait_for(state="detached")
+                assert source_field.input_value()==token+" DONE"
+                assert source.get_by_text("Review server reply",exact=True).is_disabled()
+                assert not question.count()
+                assert not source.evaluate("localStorage.getItem('daymark.pending.1')")
             field = page.get_by_label("Server check-in reply")
             field.fill(token+" DONE")
             def wrong_period(route):
@@ -106,6 +120,16 @@ with sync_playwright() as pw:
             page.get_by_text("Practice · Move to" if move else "Practice · Keep open").wait_for()
             assert get("tasks",owner).json()["version"] == 1
             if lost:
+                # Unchanged draft survives a network interruption, never its approval.
+                context.set_offline(True)
+                page.get_by_text("Offline. Reconnect",exact=False).wait_for()
+                assert not page.get_by_text("Confirm server change").count()
+                context.set_offline(False)
+                page.get_by_text("Offline. Reconnect",exact=False).wait_for(state="detached")
+                assert not page.get_by_text("Confirm server change").count()
+                assert field.input_value()==token+" NEXT Revise"
+                click("Review server reply")
+                page.get_by_text("Practice · Keep open").wait_for()
                 # The connection can fail before the server sees any write.
                 page.route("**/api/question",lambda r:r.abort(),times=1)
                 click("Confirm server change")
@@ -152,6 +176,11 @@ with sync_playwright() as pw:
                 field = page.get_by_label("Server check-in reply")
                 assert not field.input_value() and field.is_disabled()
                 assert not page.locator("[name=access]").input_value()
+                context.set_offline(True)
+                page.get_by_text("Offline. Reconnect",exact=False).wait_for()
+                assert page.get_by_text("Check saved result",exact=True).is_disabled()
+                assert page.evaluate("!!localStorage.getItem('daymark.pending.1')")
+                context.set_offline(False)
                 click("Check saved result")
                 page.get_by_text("Enter your private sync key first.",exact=True).wait_for()
                 page.locator("[name=access]").fill(owner)
@@ -186,6 +215,27 @@ with sync_playwright() as pw:
             assert page.evaluate("JSON.parse(localStorage['daymark.local.1']).rows[0]")==row
             assert get("question",reader).status == 204
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if not lost:
+                context.set_offline(False)
+                source.wait_for_function("navigator.onLine")
+                if width==390:
+                    source.get_by_text("Review server reply",exact=True).click()
+                    source.get_by_text("This server check-in has changed",exact=False).wait_for()
+                    assert not confirm.count()
+                    retry = source.get_by_text("Sync and review Today",exact=True)
+                    source.route("**/api/tasks",lambda r:r.fulfill(status=503),times=1)
+                    retry.click()
+                    source.get_by_text("Server temporarily unavailable",exact=False).wait_for()
+                    assert not confirm.count()
+                    retry.click()
+                    source.wait_for_function("document.activeElement.id==='today-title'")
+                source.get_by_text("Check-in confirmed on the server",exact=True).wait_for()
+                source.wait_for_function("""document.querySelector('[aria-label="Server check-in reply"]').value === ''""")
+                assert not confirm.count()
+                assert not source.evaluate("localStorage.getItem('daymark.pending.1')")
+                assert source.evaluate("JSON.parse(localStorage['daymark.local.1']).rows[0]")==row
+                assert get("tasks",owner).json()["version"]==2
+                source.close()
             # A second device should not ask the same question after pulling the task.
             other = browser.new_page(viewport={"width":1280 if width==390 else 390,"height":844})
             other.set_default_timeout(3000)
