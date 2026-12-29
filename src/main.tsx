@@ -222,8 +222,16 @@ function App() {
       rememberAlert(target === "deadline" && typeof tag === "string" && tag !== "daymark-deadline" ? tag : "");
       navigate(target);
     }
+    let accepted = "";
     function worker(event: MessageEvent) {
-      if (event.data?.type === "daymark-reminder") route(event.data.target,event.data.tag);
+      if (event.data?.type !== "daymark-reminder") return;
+      const {clickId,target,tag} = event.data;
+      if (typeof clickId==="string" && clickId) {
+        event.ports[0]?.postMessage(clickId);
+        if (accepted===clickId) return;
+        accepted = clickId;
+      }
+      route(target,tag);
     }
     function local(event: Event) {
       const detail = (event as CustomEvent).detail;

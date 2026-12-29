@@ -67,6 +67,84 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,direct
         assert len(context.pages)==1
         context.set_offline(True)
         page.close()
+        # Simulate the OS opening the window. Drop the first delivery as if
+        # React had not mounted yet, then use the real worker and offline page.
+        worker = context.service_workers[0]
+        launch = worker.evaluate("""async tag=>{
+            const clients = self.clients;
+            const list = clients.matchAll.bind(clients);
+            let opened;
+            const opening = new Promise(resolve=>opened=resolve);
+            clients.matchAll = async()=>[];
+            clients.openWindow = async path=>{
+                opened(path);
+                for(let i=0;i<100;i++){
+                    const [client] = await list({type:"window"});
+                    if(client) return client;
+                    await new Promise(resolve=>setTimeout(resolve,50));
+                }
+                throw Error("No launch window");
+            };
+            const event = new Event("notificationclick");
+            event.notification = {tag, close(){}};
+            event.waitUntil = value => self.launchWork=value;
+            self.dispatchEvent(event);
+            return await opening;
+        }""",deadline("2027-01-01T10:00:00.000Z"))
+        assert launch=="/#deadline"
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        page.clock.set_fixed_time("2027-01-01T07:00:00Z")
+        page.add_init_script("""
+          window.attempts=0;
+          navigator.serviceWorker.addEventListener("message",e=>{
+            if(e.data?.type==="daymark-reminder" && ++window.attempts===1)
+              e.stopImmediatePropagation();
+          });
+        """)
+        page.goto(url.rstrip("/")+launch)
+        page.locator("#alerted-deadline").get_by_text("Later",exact=True).wait_for()
+        worker.evaluate("async()=>{await self.launchWork; delete self.clients.matchAll; delete self.clients.openWindow;}")
+        assert page.url==url and page.evaluate("window.attempts")>=2
+        click("Close reminder")
+        # A repeated message for the same click must not reopen a dismissed card.
+        page.evaluate("""tag=>{
+            const data={type:"daymark-reminder", target:"deadline", tag, clickId:"duplicate-test"};
+            window.replay=()=>navigator.serviceWorker.dispatchEvent(new MessageEvent("message",{data}));
+            window.replay();
+        }""",deadline("2027-01-01T10:00:00.000Z"))
+        click("Close reminder")
+        page.evaluate("window.replay()")
+        page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))")
+        assert not page.locator("#alerted-deadline").count()
+        # A newer tap cancels the retries of an older, unacknowledged one.
+        tags = worker.evaluate("""async first=>{
+          const sent=[];
+          const client={postMessage(message,ports){
+            sent.push(message.tag);
+            if(message.tag!==first) ports[0].postMessage(message.clickId);
+          },focus:async()=>{},url:self.location.origin+"/"};
+          self.clients.matchAll=async()=>[client];
+          function dispatch(tag){
+            const event=new Event("notificationclick");
+            event.notification={tag,close(){}};
+            let work;
+            event.waitUntil=v=>work=v;
+            self.dispatchEvent(event);
+            return work;
+          }
+          try {
+            const older=dispatch(first);
+            await new Promise(resolve=>setTimeout(resolve,10));
+            await Promise.all([older,dispatch("check-in:2027-01-01 Morning")]);
+            return sent;
+          } finally {delete self.clients.matchAll;}
+        }""",deadline("2027-01-01T10:00:00.000Z"))
+        assert tags==[deadline("2027-01-01T10:00:00.000Z"),"check-in:2027-01-01 Morning"]
+        page.reload()
+        page.wait_for_selector("#deadline-card")
+        assert not page.locator("#alerted-deadline").count()
+        page.close()
         page = context.new_page()
         page.set_default_timeout(4000)
         page.clock.set_fixed_time("2027-01-01T07:00:00Z")

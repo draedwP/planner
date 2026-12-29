@@ -106,8 +106,11 @@ Tapping a notification brings Today into view. A tagged daily alert focuses
 its matching check-in. If the period has passed or the check-in has closed,
 Daymark shows a notice instead of focusing a different question. Deadline and overdue alerts show the matching
 open occurrence when the app receives its tag and the deadline still matches.
-A stale tag shows a notice. Without a tag, including when a newly opened
-window misses the worker message, Today shows the ordinary deadline section.
+A stale tag shows a notice. When the app is closed, the worker opens Today
+and retries the handoff for up to five seconds while the page starts. The
+page acknowledges a tap once and ignores repeat deliveries of the same tap.
+A newer tap supersedes outstanding retries. If no tag arrives, Today keeps the
+general destination from the launch link. No task details are saved for retry.
 Other alerts open the reminder center. An open task editor stays intact until saved or closed. A new window
 uses a fixed destination fragment with no task identifiers or titles.
 

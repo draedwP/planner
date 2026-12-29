@@ -55,7 +55,30 @@ self.addEventListener("fetch", event => {
   ));
 });
 
+// A newly opened page can exist before its message listener is mounted.
+// Keep the tag only in memory and stop as soon as the page accepts it.
+let latestClick;
+async function handoff(client, message) {
+  for (const delay of [150,300,600,1200,2400]) {
+    if (message.clickId !== latestClick) return;
+    const channel = new MessageChannel();
+    const accepted = await new Promise(resolve => {
+      const finish = ok => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(ok);
+      };
+      const timer = setTimeout(()=>finish(false),delay);
+      channel.port1.onmessage = event => finish(event.data === message.clickId);
+      try { client.postMessage(message,[channel.port2]); }
+      catch { finish(false); }
+    });
+    if (accepted) return;
+  }
+}
+
 self.addEventListener("notificationclick", event => {
+  const clickId = latestClick = crypto.randomUUID();
   event.notification.close();
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window" });
@@ -63,10 +86,12 @@ self.addEventListener("notificationclick", event => {
     const tag = event.notification.tag || "";
     const target = tag.startsWith("check-in:") ? "check-in" :
       tag.startsWith('["deadline",') || tag.startsWith('["overdue",') || tag === "daymark-deadline" ? "deadline" : "reminders";
+    if (latestClick !== clickId) return;
     const client = planner || await self.clients.openWindow("/#" + target);
     if (!client) return;
-    client.postMessage({type:"daymark-reminder", target, tag});
-    if (planner) return planner.focus();
+    const delivery = handoff(client,{type:"daymark-reminder", target, tag, clickId});
+    if (planner) await planner.focus().catch(()=>{});
+    await delivery;
   })());
 });
 
