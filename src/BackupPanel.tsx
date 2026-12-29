@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BackupFile } from "./BackupFile.tsx";
-import { encodeBackup } from "./backup.ts";
+import { backupRows, encodeBackup } from "./backup.ts";
 import { dayKey } from "./calendar.ts";
 import { download } from "./download.ts";
 import type { Entry } from "./plan.ts";
@@ -13,8 +13,7 @@ export function BackupPanel({ rows, apply }: {
   async function save() {
     try {
       const now = new Date().toISOString();
-      const selected = includeEvents ? rows : rows.filter(row => !row.event);
-      download("Daymark-backup-" + dayKey(now) + ".json", encodeBackup(selected, now), "application/json");
+      download("Daymark-backup-" + dayKey(now) + ".json", encodeBackup(backupRows(rows, includeEvents), now), "application/json");
     } catch {
       return report("Could not prepare the backup. Your tasks are unchanged.");
     }
