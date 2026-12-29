@@ -46,6 +46,7 @@ export function ReminderPanel({ readRows, readAnswered, data, slot, now, visible
     <details style={{marginBottom:16}}>
       <summary>Reminders · {agent.snoozed.length} snoozed</summary>
       <p>Alerts run while Daymark is open. Missed reminders appear when you return.</p>
+      <p>Daily check-ins · {morning} and {evening} Tallinn time. Changing the time won’t repeat a delivered check-in.</p>
       {agent.permission === "default" && <>
         <p>System notifications can show task names on the lock screen.</p>
         <button onClick={() => run(agent.enableNotifications())}>Turn on notifications</button>

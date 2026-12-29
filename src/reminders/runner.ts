@@ -86,9 +86,22 @@ export function createReminders({
     await lock(() => {
       const rows = readRows();
       const result = collect(rows, load(), now());
-      const state = change(result.state, rows);
+      let state = change(result.state, rows);
+      // The exact time can change, but a delivered morning or evening remains
+      // the same check-in. Keep this claim under the existing cross-tab lock.
+      fired = relevant(result.fired, rows).filter(alert => {
+        const slot = checkInSlot(alert);
+        if (!slot) return true;
+        const marker = "check-in:" + slot;
+        const current = alerts(rows,state,now()).some(a=>a.key===alert.key);
+        if (!current || (!alert.snoozes && Object.hasOwn(state.seen,marker))) {
+          state = {...state,items:state.items.filter(item=>item.key!==alert.key)};
+          return false;
+        }
+        state = {...state,seen:{...state.seen,[marker]:alert.at}};
+        return true;
+      });
       store(state);
-      fired = relevant(result.fired, rows);
       schedule(upcoming(rows, state, now(), now() + MINUTE)[0]?.at);
       const next = view(state);
       if (JSON.stringify(next) !== JSON.stringify(snapshot)) {

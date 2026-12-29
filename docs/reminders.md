@@ -87,6 +87,13 @@ visible duplicate. A dismissed notification may still reappear if the
 other channel arrives later. Snoozes use separate tags. This opens Daymark
 and does not automatically start a ChatGPT conversation.
 
+Changing a time after a check-in has fired does not schedule another automatic
+alert for that same Tallinn morning or evening. Local tabs share delivery history
+within one browser profile. The server tracks each push subscription separately
+and checks for schedule changes between sends. This cannot recall a message
+already sent to a push service. A transient failure remains retryable within
+the current five-minute window. An explicit snooze can still alert again.
+
 ### Opening a reminder
 
 Tapping a notification brings Today into view. A daily alert focuses the

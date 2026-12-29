@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Entry } from "../src/plan.ts";
 import { period } from "../src/daily.ts";
 import { coach } from "../src/coach/coach.ts";
-import { dailyInstant, defaults, reminders } from "../src/reminders/schedule.ts";
+import { DAY, dailyInstant, defaults, reminders } from "../src/reminders/schedule.ts";
 
 type Device = { endpoint: string; keys: {auth:string; p256dh:string} };
 type Send = (device: Device, body:string, ttl:number) => Promise<unknown>;
@@ -58,11 +58,19 @@ export function delivery(db:DatabaseSync, send:Send,
           const subscription = JSON.parse(String(record.subscription));
           const device = validate(subscription);
           for (const alarm of due) {
-            if (alarm.kind !== "deadline" && (!subscription.checkIns || answered(alarm.group))) continue;
+            // A send to another device may have yielded to a schedule edit.
+            if (alarm.kind === "morning" || alarm.kind === "evening") {
+              if (!subscription.checkIns || answered(alarm.group) ||
+                  period(new Date(now).toISOString(),times.morning,times.evening)!==alarm.group ||
+                  dailyInstant(alarm.group.slice(0,10),times[alarm.kind])!==alarm.at) continue;
+            }
             // A previous send can yield to device revocation or key rotation.
             if (!stillRegistered.get(device.endpoint,record.subscription,record.since)) break;
+            // The five-minute delivery window is shorter than the slot identity.
+            // Retain a daily claim through even a 25-hour Tallinn day.
+            const expires = alarm.kind==="deadline" ? alarm.target : alarm.at + 2*DAY;
             if (alarm.at < Number(record.since) ||
-                !claim.run(device.endpoint,alarm.key,alarm.target).changes) continue;
+                !claim.run(device.endpoint,alarm.key,expires).changes) continue;
             try {
               await send(device,JSON.stringify({tag:alarm.key}),
                 Math.max(1,Math.min(300,Math.floor((alarm.target-now)/1000))));

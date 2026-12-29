@@ -109,3 +109,51 @@ test("turning off check-ins keeps deadline alerts and honors a custom morning",a
   assert.match(tags[1],/deadline/);
   db.close();
 });
+
+test("moving an already delivered check-in later cannot replay it after restart",async()=>{
+  const db = new DatabaseSync(":memory:");
+  const morning = Date.parse("2027-03-28T05:30:00Z");
+  const times = {morning:"08:30",evening:"20:30"};
+  const tags:string[] = [];
+  const service = ()=>delivery(db,async (_,body)=>tags.push(JSON.parse(body).tag),times);
+  service().register({...device,checkIns:true},morning-minute);
+  for (const delta of [0,30,720,1440+30]) {
+    if (delta===30) times.morning="09:00";
+    await service().tick([{...task,dueAt:null}],morning+delta*minute);
+  }
+  assert.deepEqual(tags,["check-in:2027-03-28 Morning","check-in:2027-03-28 Evening","check-in:2027-03-29 Morning"]);
+  db.close();
+});
+
+test("a schedule change during delivery defers remaining devices to the new time",async()=>{
+  const db = new DatabaseSync(":memory:");
+  const morning = Date.parse("2027-03-28T05:30:00Z");
+  const times = {morning:"08:30",evening:"20:30"};
+  const endpoints:string[] = [];
+  const service = delivery(db,async d=>{endpoints.push(d.endpoint); times.morning="09:00";},times);
+  for (const suffix of ["a","b"]) service.register({...device,endpoint:device.endpoint+suffix,checkIns:true},morning-minute);
+  await service.tick([task],morning);
+  assert.equal(endpoints.length,1);
+  await service.tick([task],morning+30*minute);
+  assert.equal(endpoints.length,2);
+  assert.equal(new Set(endpoints).size,2);
+  db.close();
+});
+
+test("a failed check-in is retryable within the new window after a schedule edit",async()=>{
+  const db = new DatabaseSync(":memory:");
+  const morning = Date.parse("2027-03-28T05:30:00Z");
+  const times = {morning:"08:30",evening:"20:30"};
+  const ttls:number[] = [];
+  const service = delivery(db,async (_,body,ttl)=>{
+    ttls.push(ttl);
+    if (ttls.length===1) throw {statusCode:503};
+    assert.equal(JSON.parse(body).tag,"check-in:2027-03-28 Morning");
+  },times);
+  service.register({...device,checkIns:true},morning-minute);
+  await service.tick([task],morning);
+  times.morning="09:00";
+  for (const delta of [1,32,33]) await service.tick([task],morning+delta*minute);
+  assert.deepEqual(ttls,[300,180]);
+  db.close();
+});
