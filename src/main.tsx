@@ -208,6 +208,9 @@ function App() {
   const slot = period(new Date(now).toISOString(), data.morning, data.evening);
   const active = rows.find((t) => t.id === timer?.id);
   const main = active || picks[0];
+  const [questionTag, setQuestionTag] = useState("");
+  const outdated = questionTag && (!main || !slot || answeredSlot(data,slot)===slot ||
+    questionTag.replace(/#\d+$/, "")!=="check-in:"+slot);
   const [alertTag, rememberAlert] = useState("");
   const alerted = alertTag ? deadlineTarget(rows, alertTag) : undefined;
   const [destination, navigate] = useState("");
@@ -215,6 +218,7 @@ function App() {
     function route(target: unknown, tag?: unknown) {
       if (target !== "check-in" && target !== "deadline" && target !== "reminders") return;
       tick(Date.now());
+      setQuestionTag(target==="check-in" && typeof tag==="string" ? tag : "");
       rememberAlert(target === "deadline" && typeof tag === "string" && tag !== "daymark-deadline" ? tag : "");
       navigate(target);
     }
@@ -240,13 +244,14 @@ function App() {
     // Defer navigation until the user finishes editing.
     if (!destination || edit) return;
     if (page !== "Today") { go("Today"); return; }
-    const card = destination === "check-in" ? "daily-card" :
+    const card = destination === "check-in" ? (outdated ? "old-check-in" : "daily-card") :
       destination === "deadline" ? "deadline-card" : "reminder-center";
     const target = document.getElementById(card) ?? document.getElementById("today-title");
     target?.focus({preventScroll:true});
     target?.scrollIntoView({block:"center"});
+    if (!outdated) setQuestionTag("");
     navigate("");
-  }, [destination, page, edit]);
+  }, [destination, page, edit, outdated]);
   const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
   const countdown =
     String(Math.floor(left / 60)).padStart(2, "0") +
@@ -495,6 +500,10 @@ function App() {
               {picks.length < 2 && <small>Room for another task</small>}
             </div>
             <aside>
+              {outdated && <section id="old-check-in" tabIndex={-1}>
+                <p role="status">That check-in is no longer active. Review Today for your current plan.</p>
+                <button onClick={()=>setQuestionTag("")}>Close check-in reminder</button>
+              </section>}
               {main && slot && answeredSlot(data,slot) !== slot && (
                 <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
                   submit={changeRequest => change(d => {

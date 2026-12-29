@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Entry } from "../src/plan.ts";
+import { deadlineTarget } from "../src/reminders/target.ts";
 import { period } from "../src/daily.ts";
 import { coach } from "../src/coach/coach.ts";
 import { DAY, dailyInstant, defaults, reminders } from "../src/reminders/schedule.ts";
@@ -36,7 +37,7 @@ export function delivery(db:DatabaseSync, send:Send,
       remove.run(endpoint);
       db.prepare("DELETE FROM delivered WHERE endpoint=?").run(endpoint);
     },
-    async tick(rows:Entry[], now:number) {
+    async tick(rows:Entry[], now:number, refresh?:()=>{rows:Entry[];now:number}) {
       if (running) return;
       running = true;
       try {
@@ -53,14 +54,22 @@ export function delivery(db:DatabaseSync, send:Send,
           }
         }
         if (!due.length) return;
+        let recheck = false;
         const claim = db.prepare("INSERT OR IGNORE INTO delivered VALUES(?,?,?)");
         for (const record of db.prepare("SELECT * FROM devices").all()) {
           const subscription = JSON.parse(String(record.subscription));
           const device = validate(subscription);
           for (const alarm of due) {
-            // A send to another device may have yielded to a schedule edit.
+            // Network waits can span a sync, a completed check-in or the end of the window.
+            if (recheck && refresh) {
+              ({rows,now} = refresh());
+              recheck = false;
+            }
+            const remaining = Math.min(alarm.at+300000,alarm.target)-now;
+            if (now<alarm.at || remaining<1000) continue;
+            if (alarm.kind==="deadline" && !deadlineTarget(rows,alarm.key)) continue;
             if (alarm.kind === "morning" || alarm.kind === "evening") {
-              if (!subscription.checkIns || answered(alarm.group) ||
+              if (!subscription.checkIns || answered(alarm.group) || !coach(rows,now).main ||
                   period(new Date(now).toISOString(),times.morning,times.evening)!==alarm.group ||
                   dailyInstant(alarm.group.slice(0,10),times[alarm.kind])!==alarm.at) continue;
             }
@@ -72,8 +81,8 @@ export function delivery(db:DatabaseSync, send:Send,
             if (alarm.at < Number(record.since) ||
                 !claim.run(device.endpoint,alarm.key,expires).changes) continue;
             try {
-              await send(device,JSON.stringify({tag:alarm.key}),
-                Math.max(1,Math.min(300,Math.floor((alarm.target-now)/1000))));
+              recheck = true;
+              await send(device,JSON.stringify({tag:alarm.key}),Math.floor(remaining/1000));
             } catch (error) {
               const code = (error as {statusCode?:number})?.statusCode;
               if (code===404 || code===410) {

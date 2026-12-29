@@ -96,8 +96,15 @@ the current five-minute window. An explicit snooze can still alert again.
 
 ### Opening a reminder
 
-Tapping a notification brings Today into view. A daily alert focuses the
-current check-in if available. Deadline and overdue alerts show the matching
+The server rechecks synced tasks after each network send. Completing a task
+or changing its deadline stops further sends for the old deadline. Moving only
+the work block keeps the original deadline alert. Queued pushes expire within
+the remaining five-minute delivery window. Changes still offline on another
+device cannot affect the server yet.
+
+Tapping a notification brings Today into view. A tagged daily alert focuses
+its matching check-in. If the period has passed or the check-in has closed,
+Daymark shows a notice instead of focusing a different question. Deadline and overdue alerts show the matching
 open occurrence when the app receives its tag and the deadline still matches.
 A stale tag shows a notice. Without a tag, including when a newly opened
 window misses the worker message, Today shows the ordinary deadline section.

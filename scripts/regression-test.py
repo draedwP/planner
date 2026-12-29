@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import json
 import os
 import secrets
+import socket
 import subprocess
 import tempfile
 import time
@@ -55,8 +56,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.get_by_text("Sync now", exact=True).click()
 
     try:
-        time.sleep(0.5)
-        assert server.poll() is None
+        for _ in range(100):
+            assert server.poll() is None
+            try:
+                with socket.create_connection(("127.0.0.1",4196),timeout=.2):
+                    break
+            except OSError:
+                time.sleep(.1)
+        else:
+            raise TimeoutError("Private server did not start")
         morning = "2027-01-12T10:00:00Z"
 
         for width in (390,1280):

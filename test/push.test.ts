@@ -157,3 +157,68 @@ test("a failed check-in is retryable within the new window after a schedule edit
   assert.deepEqual(ttls,[300,180]);
   db.close();
 });
+
+test("later devices skip finished and moved deadlines but retain independent occurrences",async()=>{
+  for (const edit of [{done:true},{dueAt:new Date(due+minute*60).toISOString()}]) {
+    const db = new DatabaseSync(":memory:");
+    const sent:string[]=[];
+    const sibling={...task,id:"sibling",dueAt:null};
+    const now=due-60*minute;
+    const service=delivery(db,async d=>sent.push(d.endpoint));
+    for (const suffix of ["a","b"]) service.register({...device,endpoint:device.endpoint+suffix},now-minute);
+    await service.tick([task,sibling],now,()=>({rows:[{...task,...edit},sibling],now}));
+    assert.equal(sent.length,1);
+    await service.tick([task,sibling],now+minute);
+    assert.equal(new Set(sent).size,2);
+    db.close();
+  }
+});
+
+test("recheck eligibility after an earlier send and bound TTL by remaining delivery time",async()=>{
+  const db=new DatabaseSync(":memory:");
+  const ttls:number[]=[];
+  const now=due-60*minute;
+  const service=delivery(db,async (_,body,ttl)=>ttls.push(ttl));
+  for (const suffix of ["a","b","c"]) service.register({...device,endpoint:device.endpoint+suffix},now-minute);
+  await service.tick([task],now,()=>({rows:[task],now:now+ttls.length*3*minute}));
+  assert.deepEqual(ttls,[300,120]);
+  db.close();
+});
+
+test("a check-in stops when the last eligible task finishes during a send",async()=>{
+  const db=new DatabaseSync(":memory:");
+  const now=Date.parse("2027-03-28T05:30:00Z");
+  let sent=0;
+  const service=delivery(db,async ()=>sent++);
+  for (const suffix of ["a","b"]) service.register({...device,endpoint:device.endpoint+suffix,checkIns:true},now-minute);
+  await service.tick([task],now,()=>({rows:[{...task,done:true}],now}));
+  assert.equal(sent,1);
+  db.close();
+});
+
+test("failed refresh leaves remaining devices unclaimed and preserves the first delivery",async()=>{
+  const db=new DatabaseSync(":memory:");
+  const sent:string[]=[];
+  const now=due-60*minute;
+  const service=delivery(db,async d=>sent.push(d.endpoint));
+  for (const suffix of ["a","b"]) service.register({...device,endpoint:device.endpoint+suffix},now-minute);
+  await assert.rejects(service.tick([task],now,()=>{throw Error("Read unavailable");}),/Read unavailable/);
+  assert.equal(sent.length,1);
+  await service.tick([task],now+minute);
+  assert.equal(sent.length,2);
+  assert.equal(new Set(sent).size,2);
+  db.close();
+});
+
+test("moving a work block preserves deadline pushes for other devices",async()=>{
+  const db=new DatabaseSync(":memory:");
+  const sent:string[]=[];
+  const now=due-60*minute;
+  const service=delivery(db,async (_,body)=>sent.push(body));
+  for (const suffix of ["a","b"]) service.register({...device,endpoint:device.endpoint+suffix},now-minute);
+  const updated={...task,revision:2,plannedAt:new Date(now+minute).toISOString()};
+  await service.tick([task],now,()=>({rows:[updated],now}));
+  assert.equal(sent.length,2);
+  assert.equal(sent[0],sent[1]);
+  db.close();
+});

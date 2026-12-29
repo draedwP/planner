@@ -46,8 +46,10 @@ const push = publicKey && privateKey && contact ? delivery(db, (device, body, TT
   webpush.sendNotification(device, body, {TTL, timeout:8000}),times,slot=>!!answered.get(slot)) : null;
 if (push) {
   webpush.setVapidDetails(contact!,publicKey!,privateKey!);
+  const snapshot = () => ({rows:checked(JSON.parse(String(read.get()!.rows))),now:Date.now()});
   setInterval(() => {
-    void push.tick(checked(JSON.parse(String(read.get()!.rows))),Date.now())
+    const {rows,now} = snapshot();
+    void push.tick(rows,now,snapshot)
       .catch(() => console.warn("Reminder delivery unavailable"));
   },30000).unref();
 }
