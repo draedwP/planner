@@ -68,6 +68,27 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         morning = "2027-01-12T10:00:00Z"
 
         for width in (390,1280):
+            with app([],width,now=morning) as page:
+                spring = width == 390
+                day = "2027-03-27" if spring else "2027-10-30"
+                last = "2027-03-28" if spring else "2027-10-31"
+                page.get_by_text("Add task",exact=True).click()
+                page.locator("[name=title]").fill("Routine")
+                page.locator("[name=plan]").fill(day+"T01:00")
+                due = page.locator("[name=due]")
+                due.fill(day+"T03:30")
+                page.locator("[name=repeat]").select_option("1")
+                page.locator("[name=count]").fill("2")
+                page.locator(".repeat").get_by_text("Deadline at 03:30 on "+last,exact=False).wait_for()
+                page.get_by_text("Save",exact=True).click()
+                page.locator("dialog [role=alert]").wait_for()
+                check("no partial series", saved(page)["rows"]==[])
+                due.fill(day+"T05:30")
+                page.locator(".repeat").get_by_text("Last deadline "+last+" 05:30",exact=False).wait_for()
+                page.get_by_text("Save",exact=True).click()
+                page.locator("dialog").wait_for(state="hidden")
+                rows = saved(page)["rows"]
+                check("corrected Tallinn series "+last, len(rows)==2 and rows[1]["dueAt"]==last+("T02:30:00.000Z" if spring else "T03:30:00.000Z"))
             with app([task("kept")],width,now=morning) as page:
                 page.locator("nav button",has_text="Calendar").click()
                 page.get_by_text("Import calendar (.ics)").click()

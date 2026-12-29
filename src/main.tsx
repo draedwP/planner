@@ -84,6 +84,7 @@ function App() {
     window.addEventListener("storage",updated);
     return ()=>window.removeEventListener("storage",updated);
   },[]);
+  const [seriesPreview, describeSeries] = useState("");
   const [syncStatus, report] = useState("");
   const [failure, setFailure] = useState<"paused" | "retry" | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -283,6 +284,7 @@ function App() {
     };
   }, [timer]);
   useEffect(() => {
+    describeSeries("");
     warn("");
     if (edit) dialog.current?.showModal();
     else dialog.current?.close();
@@ -792,6 +794,28 @@ function App() {
         {edit && (
           <form
             key={edit.id}
+            onChange={event=>{
+              if (edit.revision || edit.event || !["plan","due","count","repeat"].includes(event.target.getAttribute("name") ?? "")) return;
+              warn("");
+              const fields = new FormData(event.currentTarget);
+              const interval = Number(fields.get("repeat"));
+              if (!interval) return describeSeries("");
+              function instant(name:string, label:string) {
+                const value = String(fields.get(name) ?? "");
+                if (!value) return null;
+                try { return toUtc(value.slice(0,10),value.slice(11,16)); }
+                catch { throw Error(label+" needs a unique Tallinn time. Choose another hour."); }
+              }
+              try {
+                const items = repeat([], {...edit,title:"Preview",plannedAt:instant("plan","Planned start"),
+                  dueAt:instant("due","Deadline")},interval,Number(fields.get("count")));
+                const last = items[items.length-1];
+                describeSeries(items.length+" occurrences · Last start "+local(last.plannedAt).replace("T"," ")+
+                  (last.dueAt ? " · Last deadline "+local(last.dueAt).replace("T"," ") : "")+" Tallinn");
+              } catch (e) {
+                describeSeries(e instanceof Error ? e.message : "Check the schedule.");
+              }
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -888,6 +912,7 @@ function App() {
                 <label>Total occurrences (2–52)
                   <input name="count" type="number" step="any" defaultValue="4"/>
                 </label>
+                {seriesPreview && <small role="status">{seriesPreview}</small>}
                 <small>Each occurrence can be edited and completed separately.</small>
               </div>
             )}
