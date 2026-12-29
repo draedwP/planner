@@ -85,7 +85,7 @@ function App() {
     return ()=>window.removeEventListener("storage",updated);
   },[]);
   const [syncStatus, report] = useState("");
-  const [failure, setFailure] = useState<"paused" | "retry" | null>(null);
+  const [failure, setFailure] = useState<"paused" | "retry" | "history" | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -127,7 +127,7 @@ function App() {
     } finally { setSharing(false); }
   }
   const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
-  async function sync(token: string, activate = false) {
+  async function sync(token: string, activate = false, merge = false) {
     if (running.current) return false;
     running.current = true;
     pending(true);
@@ -140,7 +140,7 @@ function App() {
         const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
           navigator.locks.request(key, () => {
             localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
-          }), (slots,times) => { confirmed = slots; incoming = times; });
+          }), (slots,times) => { confirmed = slots; incoming = times; }, merge);
         await navigator.locks.request(key, () => {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
@@ -159,8 +159,9 @@ function App() {
     } catch (e) {
       const retryable = e instanceof Error && e.name === "SyncRetry";
       if (!retryable) enable(false);
-      setFailure(retryable ? "retry" : "paused");
-      report(e instanceof Error && (retryable || e.name === "SyncPaused") ?
+      const history = e instanceof Error && e.name === "SyncHistory";
+      setFailure(retryable ? "retry" : history ? "history" : "paused");
+      report(e instanceof Error && (retryable || history || e.name === "SyncPaused") ?
         e.message : "Sync paused. Check local storage. Local edits kept.");
       return false;
     } finally { running.current = false; pending(false); }
@@ -755,6 +756,13 @@ function App() {
               await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
             }}/>
             <p role="status">{syncStatus}</p>
+            {failure === "history" && <div>
+              <p>This happens after the server database is replaced or restored. Merging adds this device’s
+                tasks and keeps the latest version of each. Where versions differ, the other one becomes a Conflict task to review.</p>
+              <button disabled={busy || !online} onClick={()=>{
+                if (access.current?.reportValidity()) void sync(access.current.value,false,true);
+              }}>Merge this device with the server</button>
+            </div>}
             <PushSettings key={data.shared?.revision} access={access}/>
           </details>
           {automatic && <small>Auto-sync on · {busy ? "Checking…" : dirty ? "Local changes pending" : "No pending edits"}</small>}
@@ -762,7 +770,7 @@ function App() {
           {data.verifiedAt && <small>Last verified sync · {local(data.verifiedAt)} Tallinn</small>}
           {!online && <small role="status">Offline · {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
           {failure && <div role="status">
-            {failure === "paused" ? "Sync paused. Open Private sync for details." :
+            {failure !== "retry" ? "Sync paused. Open Private sync for details." :
               automatic ? "Sync interrupted. Will retry while open." : "Sync interrupted. Retry in Private sync."}
             {failure === "retry" && automatic && <button disabled={busy || !online}
               onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}

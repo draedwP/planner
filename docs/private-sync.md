@@ -22,7 +22,10 @@ missing server history stop automatic checks. Open Private sync for details and
 restart only after resolving the issue or waiting for the limit to reset. Stop auto-sync clears the key.
 Reloading or closing the page also ends the session. Imported snapshots and timers stay local.
 A concurrent edit becomes a separate Conflict item for manual review.
-If the server database is replaced, clients with missing history stop syncing.
+If the server database is replaced or restored from an older backup, devices that
+hold newer tasks stop syncing and change nothing. To continue, open Private sync and
+choose **Merge this device with the server**, first on the device with the latest tasks.
+The latest version of each task wins and the other becomes a Conflict item to review.
 Local browser data remains on the device even if the server key is rotated.
 Only use trusted devices. No hosting or access policy is configured by this code.
 

@@ -59,6 +59,13 @@ function pause(message: string): never {
   throw error;
 }
 
+// Only an explicit merge can resolve this, so callers can offer one.
+function rewritten(): never {
+  const error = Error("The server is missing tasks or has older versions. Nothing was changed.");
+  error.name = "SyncHistory";
+  throw error;
+}
+
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // The same conflict always gets the same ID, so retrying a sync cannot copy it twice.
@@ -69,6 +76,38 @@ function conflictId(row: Entry) {
     return (seed >>> 0).toString(36);
   });
   return [row.id, "conflict", row.revision, ...hashes].join(":");
+}
+
+function copied(row: Entry): Entry {
+  return { ...row, title: ("Conflict · " + row.title).slice(0,180), revision: 1, id: conflictId(row) };
+}
+
+// A revision never goes back or changes content. If it did, the server was replaced or restored.
+function checkHistory(base: Entry[], remote: Entry[]) {
+  const current = new Map(remote.map(row => [row.id, row]));
+  for (const row of checked(base)) {
+    const other = current.get(row.id);
+    if (!other || other.revision < row.revision ||
+        (other.revision === row.revision && !equal(other, row))) rewritten();
+  }
+}
+
+// Join a replaced or restored server on request. The latest revision keeps the task.
+// The other version becomes a copy, because either side may hold edits the other never saw.
+export function rejoin(base: Entry[], local: Entry[], remote: Entry[]) {
+  const prior = new Map(checked(base).map(t => [t.id, t]));
+  const result = new Map(checked(remote).map(t => [t.id, t]));
+  for (const row of checked(local)) {
+    const other = result.get(row.id);
+    if (!other) result.set(row.id, row);
+    if (!other || equal(row, other)) continue;
+    const newer = row.revision > other.revision;
+    if (newer) result.set(row.id, row);
+    else if (other.revision > row.revision && equal(row, prior.get(row.id))) continue;
+    const copy = copied(newer ? other : row);
+    if (!result.has(copy.id)) result.set(copy.id, copy);
+  }
+  return [...result.values()];
 }
 
 // Never infer deletion from a missing row. Keep both versions on divergent edits.
@@ -85,9 +124,8 @@ export function reconcile(base: Entry[], local: Entry[], remote: Entry[], sent: 
     const other = result.get(row.id);
     if (!other || equal(other, prior.get(row.id)) || own.has(JSON.stringify(other))) result.set(row.id, row);
     else if (!equal(row, other) && !equal(row, prior.get(row.id))) {
-      const id = conflictId(row);
-      if (!result.has(id)) result.set(id, { ...row, title: ("Conflict · " + row.title).slice(0,180),
-        revision: 1, id });
+      const copy = copied(row);
+      if (!result.has(copy.id)) result.set(copy.id, copy);
     }
   }
   return [...result.values()];
@@ -96,7 +134,7 @@ export function reconcile(base: Entry[], local: Entry[], remote: Entry[], sent: 
 // remember must save its rows before the upload starts. Pass them back as sent on the next try.
 export async function exchange(token: string, base: Entry[], local: Entry[],
     sent: Entry[] = [], remember: (sent: Entry[]) => Promise<void> = async () => {},
-    onConfirmed?: (slots: string[], shared?:SharedTimes) => void) {
+    onConfirmed?: (slots: string[], shared?:SharedTimes) => void, merge = false) {
   async function request(body?: string) {
     const response = await fetch("/api/tasks", {
       method: body ? "PUT" : "GET", body, redirect: "error", cache: "no-store",
@@ -123,7 +161,8 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
   }
   const server = await request();
   let {confirmed,shared} = server;
-  const rows = reconcile(base, local, server.rows, sent);
+  if (!merge) checkHistory(base, server.rows);
+  const rows = merge ? rejoin(base, local, server.rows) : reconcile(base, local, server.rows, sent);
   if (!equal(rows, server.rows)) {
     const known = new Set([...base, ...sent].map(row => JSON.stringify(row)));
     const uploads = new Set(rows.map(row => JSON.stringify(row)));
