@@ -142,7 +142,7 @@ function App() {
       if (!response.ok) throw Error(response.status===401 ? "This code is invalid, expired or already used." : "Could not pair this device.");
       const result = await response.json();
       if (typeof result.token !== "string" || !/^[0-9a-f]{64}$/.test(result.token)) throw Error("The server returned an invalid device token.");
-      await change(d => ({...d,deviceToken:result.token}));
+      if (!await change(d => ({...d,deviceToken:result.token}))) throw Error("Could not save this device token locally.");
       if (access.current) access.current.value = result.token;
       setPairingNote("This device is paired. Sync to load your private planner.");
     } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not pair this device."); }
