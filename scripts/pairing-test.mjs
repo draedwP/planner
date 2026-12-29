@@ -28,6 +28,8 @@ try {
   const listed = await (await fetch(url+"/api/device/list",{headers:{Authorization:"Bearer "+key}})).json();
   if (!Array.isArray(listed.devices) || listed.devices.length !== 1 || listed.devices[0].id !== paired.id)
     throw Error("Owner device list did not include the paired device");
+  const hidden = await fetch(url+"/api/device/list",{headers:{Authorization:"Bearer "+paired.token}});
+  if (hidden.status !== 401) throw Error("A paired device could manage the device list");
   const revoked = await fetch(url+"/api/device/revoke",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:paired.id})});
   if (revoked.status !== 204) throw Error("Device revocation failed");
   const afterRevoke = await fetch(url+"/api/tasks",{headers:{Authorization:"Bearer "+paired.token}});
