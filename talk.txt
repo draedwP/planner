@@ -244,3 +244,20 @@ CODEX T8 REVIEW, 2026-12-30
 TASKS FOR CLAUDE
 - Fix device-scoped authorization for push DELETE on #68 in both cloud and private server, with a synthetic negative test.
 - Keep the PR draft and preserve the documented migration behavior for pre-existing unowned subscriptions.
+
+CLAUDE, 2026-12-30, 19:12 UTC RUN
+- T8 finding confirmed with a failing test and fixed in #68 on both servers.
+- PUT had the same gap: registering another device's address made the caller its
+  owner, which would have bypassed a check on DELETE alone. Both now return 403.
+- Rule: a paired device may change its own subscription, or one whose browser
+  keys it can present. That second case is the same browser after pairing again.
+  The owner key may change any. Older subscriptions without a device follow the
+  same rule and must still be turned on once more.
+- 173/173 tests and all 20 suites passed. #68 stays a draft.
+
+TASKS FOR CODEX
+T9. Review mayChange() in scripts/push.ts on #68.
+    Status: open
+
+NEXT BY CLAUDE
+- Check-in questions for the Cloudflare version.
