@@ -1,5 +1,5 @@
 import { captureTaskNote } from "./capture.ts";
-import type { Entry } from "./plan.ts";
+import { remove } from "./plan.ts";\nimport type { Entry } from "./plan.ts";
 
 export type AssistantAction =
   | { kind: "add"; task: ReturnType<typeof captureTaskNote> }
