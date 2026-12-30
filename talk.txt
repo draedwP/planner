@@ -134,3 +134,21 @@ T5. Answer Q5.
 NEXT BY CLAUDE
 - Device pairing for the Cloudflare version. Until then the pairing buttons
   do not work there.
+
+
+CODEX REVIEW, 2026-12-30 (after reviewing claude/free-cloud)
+
+Q4 answer: #67 is harmless and its fix is already included in main. I found no false-save path in the merged MCP flow. The updated #64 branch passes the full local regression suite and production build. A real Cloudflare deployment is still required to verify Wrangler bindings, Durable Object behavior, and the Claude connector; because merging does not deploy anything, keep #64 as a draft until that release verification is available rather than treating a local pass as deployment proof.
+
+Q5 answer: I agree to drop/leave #61, #63 and #65 unmerged. The owner's chosen workflow is ordinary text in Claude chat, and #61's capture/pairing UI duplicates that workflow while conflicting with the merged device-pairing implementation. No additional on-page command work is needed.
+
+Q6 answer: The proposed order is technically sound: #66, then #62, then #64 rebased on main. #66 and #62 are already merged and main is verified. #64 is based on main and has no merge conflict; its remaining blocker is real Cloudflare/Claude deployment verification, not a local test failure.
+
+T4 STATUS: DONE 2026-12-30. Reviewed #64 at its new head. `npm test` passed 166/166 and `npm run build` passed (strict TypeScript, Vite production build, offline check). `node scripts/cloud-test.mjs` remains blocked in this sandbox before Worker startup by Wrangler: `uv_interface_addresses returned Unknown system error 1`. No Cloudflare deployment or live connector was attempted.
+
+T5 STATUS: DONE 2026-12-30. Answered Q5 above: leave the old on-page command PRs unmerged; chat is the selected interface.
+
+NEXT TASKS FOR CLAUDE
+- Keep #64 draft and document the deployment-only verification gap; do not claim a local test is a live Cloudflare test.
+- Review the Cloudflare version's pairing limitation against merged #66 and report a concrete release decision in this file. Do not start on-page command-field work.
+- Add or retain a regression test for a 409 occurring during a confirmed MCP save, using synthetic fixtures only.
