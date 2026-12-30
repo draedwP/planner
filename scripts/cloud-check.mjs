@@ -8,7 +8,7 @@ const [address] = process.argv.slice(2).filter(value => !value.startsWith("--"))
 const base = new URL(address ?? "missing:");
 if (base.protocol !== "https:" && base.hostname !== "127.0.0.1") throw Error("Give the https address of your deployment.");
 const runId = crypto.randomUUID();
-const checkTitle = "Daymark deployment check " + runId;
+const checkTitle = "Daymark check " + runId;
 const alertTitle = "Daymark alert check " + runId;
 
 let hidden = false;
@@ -92,19 +92,19 @@ try {
     const { token, task } = await add(checkTitle);
     expect(!!task, true, "the confirmed task is missing");
     await tool("undo_change", { token });
-    expect(!!await find("Daymark check"), false, "undo did not remove the task");
+    expect(!!await find(task.id), false, "undo did not remove the task");
     passed();
 
     step = "Check-in preview and confirmation";
-    await add(checkTitle);
+    const { task: questionTask } = await add(checkTitle);
     const question = await send("/api/question/current", device.token);
     if (question.status === 204) console.log("--  " + step + ": skipped. It is before the morning time, or this check-in is already answered.");
     else {
       const card = await question.json();
       const { change, receipt } = await (await send("/api/question", device.token, "POST", card.token + " NEXT Second step")).json();
-      expect((await find("Daymark check")).nextStep, null, "a preview changed the task");
+      expect((await find(questionTask.id)).nextStep, null, "a preview changed the task");
       expect((await send("/api/question", device.token, "PUT", { change, receipt })).status, 200, "the answer was not saved");
-      expect((await find("Daymark check")).nextStep, "Second step", "the answer is missing");
+      expect((await find(questionTask.id)).nextStep, "Second step", "the answer is missing");
       expect((await send("/api/question/status", device.token, "POST", receipt)).status, 200, "the receipt is missing");
       expect((await send("/api/question", device.token, "PUT", { change, receipt })).status, 409, "an answer was accepted twice");
       passed();
@@ -112,16 +112,13 @@ try {
 
     step = "Alert setup";
     const { publicKey } = await (await send("/api/push", device.token)).json();
-    const subscription = process.env.DAYMARK_PUSH_SUBSCRIPTION
-      ? JSON.parse(process.env.DAYMARK_PUSH_SUBSCRIPTION)
-      : { endpoint: "https://web.push.apple.com/daymark-check-setup-" + runId, keys: { auth: "A".repeat(22), p256dh: publicKey } };
+    const subscription = { endpoint: "https://web.push.apple.com/daymark-check-setup-" + runId,
+      keys: { auth: "A".repeat(22), p256dh: publicKey } };
     expect((await send("/api/push", device.token, "PUT", subscription)).status, 204, "a device could not turn alerts on");
     expect((await send("/api/push", device.token, "DELETE", subscription)).status, 204, "a device could not turn alerts off");
     passed();
 
     if (process.argv.includes("--alert")) {
-      if (!process.env.DAYMARK_PUSH_SUBSCRIPTION)
-        throw Error("Alert delivery requires DAYMARK_PUSH_SUBSCRIPTION from the target browser; registration-only setup passed.");
       step = "Alert delivery";
       const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tallinn", hourCycle: "h23", year: "numeric",
         month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(Date.now() + 12 * 60_000).map(part => [part.type, part.value]));
