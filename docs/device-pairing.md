@@ -11,9 +11,8 @@ Tokens can be revoked at the server. The master `DAYMARK_KEY` remains the
 owner bootstrap credential and should stay in a password manager; do not paste
 it into ChatGPT, source code or a URL.
 
-Only the owner bootstrap credential can list or revoke paired devices. A paired
-device can sync planner data and create another one-time invite, but it cannot
-manage the device list.
+Only the owner bootstrap credential can list or revoke paired devices. Creating a
+code needs it too. A paired device can only sync planner data.
 
 This feature requires the private Node server (or an owner-only HTTPS reverse
 proxy in front of it). GitHub Pages by itself is static and cannot issue or
@@ -27,6 +26,7 @@ zero-knowledge encryption. Add disk encryption and private backups on the host.
 For protection against a copied SQLite file, set `DAYMARK_DATA_KEY` to a separate
 random 32-byte lowercase hex value. Planner rows are then stored as authenticated
 AES-256-GCM ciphertext and are decrypted only in the server process after a
-successful request. The key must remain stable and backed up privately; changing
+successful request. Tasks saved before the key was set are encrypted at the next
+start, but older copies and backups of the file stay readable. The key must remain stable and backed up privately; changing
 or losing it makes existing encrypted rows unreadable. This is at-rest
 encryption, not zero-knowledge sync encryption.

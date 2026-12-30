@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 
 const root = await mkdtemp(join(tmpdir(), "daymark-pairing-"));
 const key = randomBytes(32).toString("hex");
-const port = 4198;
+const port = 4213;
 const server = spawn(process.execPath, ["scripts/private.ts"], {
   cwd: process.cwd(),
   env: { ...process.env, DAYMARK_KEY:key, DAYMARK_DB:join(root,"daymark.sqlite"), PORT:String(port) },

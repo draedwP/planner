@@ -111,6 +111,7 @@ function App() {
   const [timeNote, notifyTimes] = useState("");
   const [pairingNote, setPairingNote] = useState("");
   const [pairingCode, setPairingCode] = useState("");
+  const [createdCode, showCode] = useState("");
   const [deviceLabel, setDeviceLabel] = useState("");
   const [devices, setDevices] = useState<readonly {id:string; label:string; created_at:number; revoked_at:number|null}[]>([]);
   useEffect(() => {
@@ -118,16 +119,16 @@ function App() {
   }, [data.deviceToken]);
   async function createPairingCode() {
     const token = access.current?.value;
-    if (!token) return setPairingNote("Sync once on this device before creating a sign-in code.");
+    if (!token) return setPairingNote("Enter the owner key above before creating a sign-in code.");
     try {
       const response = await fetch("/api/device/invite", {
         method:"POST", headers:{Authorization:"Bearer "+token}, redirect:"error", cache:"no-store",
         signal:AbortSignal.timeout(6000),
       });
-      if (!response.ok) throw Error("Could not create a sign-in code.");
+      if (!response.ok) throw Error(response.status===401 ? "Only the owner key can create sign-in codes." : "Could not create a sign-in code.");
       const result = await response.json();
       if (typeof result.code !== "string") throw Error("The server returned an invalid sign-in code.");
-      setPairingCode(result.code);
+      showCode(result.code);
       setPairingNote("Use this code once on the new device. It expires in 10 minutes.");
     } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not create a sign-in code."); }
   }
@@ -864,13 +865,19 @@ function App() {
                   {!device.revoked_at && <button type="button" onClick={()=>revokeDevice(device.id)}>Revoke</button>}
                 </li>)}
               </ul>}
+              {data.deviceToken && <button type="button" disabled={automatic || busy} onClick={async () => {
+                if (!await change(d => ({...d,deviceToken:undefined}))) return;
+                if (access.current) access.current.value = "";
+                setPairingNote("Sign-in removed from this device. Tasks stay here. Also revoke it with the owner key.");
+              }}>Forget this device’s sign-in</button>}
+              {createdCode && <p>Code for the new device: <strong>{createdCode}</strong></p>}
               <p role="status">{pairingNote}</p>
             </div>
             {automatic && <button disabled={busy} onClick={()=>{
               enable(false);
-              if (access.current) access.current.value = "";
+              if (access.current) access.current.value = data.deviceToken ?? "";
               setFailure(null);
-              report("Auto-sync stopped. Access key cleared.");
+              report(data.deviceToken ? "Auto-sync stopped. This device stays paired." : "Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
             <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
             <ServerReply online={online} syncing={busy} sync={async token=>{

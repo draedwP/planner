@@ -33,7 +33,8 @@ back it up separately. Losing or changing it makes encrypted rows unreadable.
 
 ## HTTPS and exposure
 
-The container binds to localhost in the example. Put an owner-controlled HTTPS
+The container listens on all of its own interfaces, and the example publishes it
+on this computer’s localhost only. Put an owner-controlled HTTPS
 reverse proxy in front of it (for example Caddy or nginx), and proxy only
 `https://planner.example/` to `127.0.0.1:4188`. Do not expose port 4188
 directly to the public internet and do not put any secret in GitHub Pages,

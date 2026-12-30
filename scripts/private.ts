@@ -32,7 +32,8 @@ Object.assign(times,schedule(initial.morning,initial.evening));
 const read = db.prepare("SELECT version, rows FROM planner WHERE id=1");
 const write = db.prepare("UPDATE planner SET version=version+1,rows=? WHERE id=1 AND version=? RETURNING version,rows");
 function decryptRows(raw:string) {
-  if (!dataKey || !raw.startsWith("daymark1:")) return raw;
+  if (!raw.startsWith("daymark1:")) return raw;
+  if (!dataKey) throw Error("Missing data key");
   const [,ivHex,tagHex,cipherHex] = raw.split(":");
   if (!ivHex || !tagHex || !cipherHex) throw Error("Invalid encrypted planner data");
   const decipher = createDecipheriv("aes-256-gcm",dataKey,Buffer.from(ivHex,"hex"));
@@ -49,6 +50,16 @@ function encryptRows(plain:string) {
 function plannerSnapshot() {
   const current = read.get() as {version:number; rows:string};
   return {...current,rows:decryptRows(String(current.rows))};
+}
+// Stop now instead of refusing every request later. Then encrypt tasks saved before the key was set.
+try { plannerSnapshot(); }
+catch { throw Error("The planner is encrypted with another key. Set the original DAYMARK_DATA_KEY."); }
+if (dataKey) {
+  const {rows} = read.get() as {rows:string};
+  if (!rows.startsWith("daymark1:")) {
+    db.prepare("UPDATE planner SET rows=? WHERE id=1").run(encryptRows(rows));
+    db.exec("VACUUM"); // Removes the readable copy left in free pages.
+  }
 }
 db.exec("CREATE TABLE IF NOT EXISTS answered_slots (slot TEXT PRIMARY KEY)");
 const answered = db.prepare("SELECT 1 FROM answered_slots WHERE slot=?");
@@ -336,4 +347,4 @@ createServer(async (req,res) => {
     res.end(JSON.stringify({version:result.version,rows:JSON.parse(decryptRows(String(result.rows))),
       shared:readTimes.get(),confirmed:confirmed.length ? confirmed : undefined}));
   } catch { fail(400); }
-}).listen(Number(process.env.PORT || 4188),"127.0.0.1");
+}).listen(Number(process.env.PORT || 4188),process.env.DAYMARK_HOST || "127.0.0.1");
