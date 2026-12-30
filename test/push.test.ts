@@ -33,7 +33,7 @@ test("ignore completed tasks, events, late reminders and revoked subscriptions",
   service.register(device,due-80*minute);
   await service.tick([{...task,done:true},{...task,id:"y",event:true}],due-60*minute);
   await service.tick([task],due-54*minute);
-  service.remove(device.endpoint);
+  service.remove(device);
   await service.tick([task],due-15*minute);
   assert.equal(count,0);
   db.close();
@@ -60,7 +60,7 @@ test("reject unrecognized endpoints and malformed keys",()=>{
 test("revoking a device mid-batch stops subsequent alerts",async()=>{
   const db = new DatabaseSync(":memory:");
   let count=0;
-  const service = delivery(db,async()=>{count++;service.remove(device.endpoint);});
+  const service = delivery(db,async()=>{count++;service.remove(device);});
   service.register(device,due-80*minute);
   await service.tick([task,{...task,id:"y"}],due-60*minute);
   assert.equal(count,1);

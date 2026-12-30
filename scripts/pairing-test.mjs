@@ -47,6 +47,11 @@ try {
       endpoint:"https://web.push.apple.com/"+name,keys:{auth:"A".repeat(22),p256dh:vapid.publicKey}})});
     if (saved.status !== 204) throw Error("Could not register alerts");
   }
+  for (const method of ["DELETE","PUT"]) {
+    const denied = await fetch(url+"/api/push",{method,headers:{Authorization:"Bearer "+paired.token},body:JSON.stringify({
+      endpoint:"https://web.push.apple.com/kept",keys:{auth:"B".repeat(22),p256dh:vapid.publicKey}})});
+    if (denied.status !== 403) throw Error("A paired device changed another device's alerts: "+method+" "+denied.status);
+  }
   const revoked = await fetch(url+"/api/device/revoke",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:paired.id})});
   if (revoked.status !== 204) throw Error("Device revocation failed");
   if (subscribed() !== "kept,owner") throw Error("Wrong alert subscriptions after revocation: "+subscribed());

@@ -198,10 +198,9 @@ export class Planner {
       if (pathname === "/api/push") {
         const device = JSON.parse(body), caller = await this.caller(request, pathname);
         if (!caller) return status(401); // Revoked while sending.
-        if (request.method === "DELETE") this.push.remove(String(device.endpoint));
-        else if (this.pushKeys()) this.push.register(device, Date.now(), caller);
-        else return status(409); // The browser must fetch the key first.
-        return status(204);
+        if (request.method === "PUT" && !this.pushKeys()) return status(409); // The browser must fetch the key first.
+        const changed = request.method === "PUT" ? this.push.register(device, Date.now(), caller) : this.push.remove(device, caller);
+        return status(changed ? 204 : 403);
       }
       if (pathname === "/api/schedule") {
         const { morning, evening, revision } = checkedTimes(JSON.parse(body));

@@ -36,21 +36,34 @@ export function delivery(db:Database, send:Send,
     remove.run(endpoint);
     db.prepare("DELETE FROM subscribers WHERE endpoint=?").run(endpoint);
   }
+  // A paired device may change only its own subscription. The same browser, paired again,
+  // is recognized by the subscription's keys, because an address alone proves nothing.
+  function mayChange(endpoint:string, keys:Device["keys"] | undefined, caller:string) {
+    const saved = db.prepare("SELECT subscription,owner FROM devices LEFT JOIN subscribers USING(endpoint) WHERE endpoint=?")
+      .get(endpoint) as {subscription:string; owner:string|null} | undefined;
+    if (!saved || caller === "owner" || saved.owner === caller) return true;
+    const own = (JSON.parse(saved.subscription) as Device).keys;
+    return keys?.auth === own.auth && keys?.p256dh === own.p256dh;
+  }
   let running = false;
   return {
-    register(input:Device & {checkIns?:boolean}, now:number, owner = "owner") {
+    register(input:Device & {checkIns?:boolean}, now:number, caller = "owner") {
       const device = validate(input);
+      if (!mayChange(device.endpoint,device.keys,caller)) return false;
       db.prepare("INSERT INTO devices VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription")
         .run(device.endpoint,JSON.stringify({...device,checkIns:input.checkIns===true}),now);
-      db.prepare("INSERT OR REPLACE INTO subscribers VALUES(?,?)").run(device.endpoint,owner);
+      db.prepare("INSERT OR REPLACE INTO subscribers VALUES(?,?)").run(device.endpoint,caller);
+      return true;
     },
     // Stops alerts for one revoked device, whichever browser subscriptions it made.
     revoke(owner:string) {
-      for (const {endpoint} of db.prepare("SELECT endpoint FROM subscribers WHERE owner=?").all(owner) as {endpoint:string}[]) this.remove(endpoint);
+      for (const {endpoint} of db.prepare("SELECT endpoint FROM subscribers WHERE owner=?").all(owner) as {endpoint:string}[]) this.remove({endpoint});
     },
-    remove(endpoint:string) {
+    remove({endpoint,keys}:{endpoint:string; keys?:Device["keys"]}, caller = "owner") {
+      if (!mayChange(endpoint,keys,caller)) return false;
       forget(endpoint);
       db.prepare("DELETE FROM delivered WHERE endpoint=?").run(endpoint);
+      return true;
     },
     async tick(rows:Entry[], now:number, refresh?:()=>{rows:Entry[];now:number}) {
       if (running) return;

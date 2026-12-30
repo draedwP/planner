@@ -133,6 +133,32 @@ test("revoking one device stops only its alerts", async t => {
   await tick();
   assert.deepEqual(calls.map(c => c.url).sort(), [names[1], names[2]].map(b => b.subscription.endpoint).sort());
 });
+test("a paired device cannot switch off or take over another device's alerts", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
+  const calls = network(t as never, () => 201), { send, tick } = planner();
+  const pair = async () => {
+    const { code } = await (await send("/api/device/invite", "POST", {})).json() as { code: string };
+    return (await (await send("/api/device/pair", "POST", { code })).json() as { token: string }).token;
+  };
+  const [first, second] = [await pair(), await pair()], phone = browser("phone").subscription;
+  const guess = { endpoint: phone.endpoint, keys: browser("x").subscription.keys };
+  await send("/api/push");
+  assert.equal((await send("/api/push", "PUT", phone, first)).status, 204);
+  for (const body of [{ endpoint: phone.endpoint }, guess])
+    assert.equal((await send("/api/push", "DELETE", body, second)).status, 403);
+  for (const endpoint of [phone.endpoint, phone.endpoint.replace("web.push", "WEB.PUSH")])
+    assert.equal((await send("/api/push", "PUT", { ...guess, endpoint }, second)).status, 403);
+  await send("/api/tasks", "PUT", { version: 0, rows: [row("a", { dueAt: new Date(now + 60 * 60_000).toISOString() })] });
+  t.mock.timers.setTime(now);
+  await tick();
+  assert.equal(calls.length, 1);
+  // The same browser, paired again, proves itself with the subscription's own keys.
+  assert.equal((await send("/api/push", "PUT", phone, second)).status, 204);
+  assert.equal((await send("/api/push", "DELETE", { endpoint: phone.endpoint }, first)).status, 403);
+  assert.equal((await send("/api/push", "DELETE", { endpoint: phone.endpoint }, second)).status, 204);
+  assert.equal((await send("/api/push", "PUT", phone, first)).status, 204);
+  assert.equal((await send("/api/push", "DELETE", { endpoint: phone.endpoint })).status, 204); // The owner key always may.
+});
 test("bad subscriptions and the internal schedule address are refused", async () => {
   const { send } = planner(), { subscription } = browser("x");
   await send("/api/push");

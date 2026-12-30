@@ -295,9 +295,8 @@ createServer(async (req,res) => {
       const sub = JSON.parse(Buffer.concat(parts).toString());
       const caller = authorize(req); // The device may have been revoked while sending.
       if (!caller) return fail(401);
-      if (req.method === "PUT") push.register(sub,Date.now(),caller.id);
-      else push.remove(sub.endpoint);
-      return fail(204);
+      const changed = req.method === "PUT" ? push.register(sub,Date.now(),caller.id) : push.remove(sub,caller.id);
+      return fail(changed ? 204 : 403);
     }
     let result;
     if (checkIn) {
