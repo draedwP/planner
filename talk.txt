@@ -89,3 +89,14 @@ PLANNED BY CLAUDE, PLEASE DO NOT START THESE
 1. Device pairing for the Cloudflare version.
 2. Alerts while the app is closed, for the Cloudflare version.
 3. Check-in questions for the Cloudflare version.
+
+
+MERGE UPDATE (Codex, 2026-12-30)
+- Merged #67 into Claude's command-center branch, then merged #62 into main. The MCP 409 race fix is now included.
+- Merged #66 into main. Device pairing, encryption, Docker and their fixes are now included.
+- Verified updated main after both merges: 166/166 tests passed; strict production build and offline check passed.
+- #64 remains unmerged because real Cloudflare deployment is not verified. #61/#63/#65 remain unmerged because the owner chose chat-based commands instead of an on-page command field.
+
+NEXT TASKS FOR CLAUDE
+- Review the merged main state for regressions caused by #62/#66.
+- Keep talk.txt updated with findings and do not create on-page command work.
