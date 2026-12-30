@@ -1,10 +1,12 @@
 import { createChat, type Change } from "../src/chat.ts";
 import { checked, checkedTimes } from "../src/sync.ts";
+import { delivery, type Database } from "../scripts/push.ts";
+import { createKeys, sendPush } from "./webpush.ts";
 
 // Daymark in the owner's own Cloudflare account: the app, private sync and the chat connection.
 // One Durable Object holds the planner, so saves happen one at a time.
 type Row = Record<string, string | number>;
-type Context = { storage: { sql: { exec(query: string, ...values: (string | number)[]): { toArray(): Row[] } } } };
+type Context = { storage: { sql: { exec(query: string, ...values: (string | number)[]): { toArray(): Row[]; rowsWritten: number } } } };
 type Env = {
   DAYMARK_KEY?: string;
   DAYMARK_CHAT_KEY?: string;
@@ -17,6 +19,7 @@ const status = (code: number) => new Response(null, { status: code, headers });
 const json = (body: string) => new Response(body, { headers: { ...headers, "Content-Type": "application/json" } });
 const methods: Record<string, readonly string[]> = {
   "/api/tasks": ["GET", "PUT"], "/api/schedule": ["PUT"], "/api/device/list": ["GET"],
+  "/api/push": ["GET", "PUT", "DELETE"],
   "/api/device/invite": ["POST"], "/api/device/revoke": ["POST"], "/api/device/pair": ["POST"],
 };
 const strong = (key?: string) => !!key && /^[a-f0-9]{64}$/.test(key);
@@ -39,12 +42,16 @@ export default {
     if (pathname === "/") return env.ASSETS.fetch(new URL("/index.html", request.url));
     const chat = pathname === "/mcp";
     if (!chat && !Object.hasOwn(methods, pathname))
-      return status(pathname === "/api/push" ? 503 : 404); // Closed-app push is not available here.
+      return status(404);
     if (!strong(env.DAYMARK_KEY) || (chat && (!strong(env.DAYMARK_CHAT_KEY) || env.DAYMARK_CHAT_KEY === env.DAYMARK_KEY)))
       return status(503);
     // The planner checks the owner key and paired devices. Pairing itself needs only a one-time code.
     if (chat ? !await authorized(request, env.DAYMARK_CHAT_KEY!) : pathname !== "/api/device/pair" && !bearer(request)) return status(401);
     return env.PLANNER.get(env.PLANNER.idFromName("owner")).fetch(request);
+  },
+  // Runs every minute. The address below exists only inside this Worker.
+  async scheduled(_event: unknown, env: Env) {
+    if (strong(env.DAYMARK_KEY)) await env.PLANNER.get(env.PLANNER.idFromName("owner")).fetch(new Request("https://planner/alerts"));
   },
 };
 
@@ -52,6 +59,8 @@ export class Planner {
   sql: Context["storage"]["sql"];
   answer: ReturnType<typeof createChat>;
   key: string;
+  current: { morning: string; evening: string };
+  push: ReturnType<typeof delivery>;
   constructor(context: Context, env: Env) {
     this.key = env.DAYMARK_KEY ?? "";
     this.sql = context.storage.sql;
@@ -61,7 +70,26 @@ export class Planner {
       INSERT OR IGNORE INTO schedule VALUES(1,'08:30','20:30',0);
       CREATE TABLE IF NOT EXISTS device_tokens(id TEXT PRIMARY KEY, token_hash TEXT UNIQUE, label TEXT, created_at INTEGER, revoked_at INTEGER);
       CREATE TABLE IF NOT EXISTS pairing_codes(code_hash TEXT PRIMARY KEY, expires_at INTEGER);
+      CREATE TABLE IF NOT EXISTS push_keys(id INTEGER PRIMARY KEY, public TEXT, private TEXT, contact TEXT);
       CREATE TABLE IF NOT EXISTS changes(token TEXT PRIMARY KEY, expires INTEGER, change TEXT);`);
+    const { morning, evening } = this.times();
+    this.current = { morning, evening };
+    const database: Database = {
+      exec: query => this.sql.exec(query),
+      prepare: query => ({
+        run: (...values) => {
+          const result = this.sql.exec(query, ...values);
+          result.toArray();
+          return { changes: result.rowsWritten };
+        },
+        get: (...values) => this.sql.exec(query, ...values).toArray()[0],
+        all: (...values) => this.sql.exec(query, ...values).toArray(),
+      }),
+    };
+    this.push = delivery(database, async (device, body, ttl) => {
+      const keys = this.pushKeys()!;
+      await sendPush(device, body, ttl, keys.contact, keys);
+    }, this.current);
     this.answer = createChat({
       load: async () => {
         const { version, rows } = this.read();
@@ -89,16 +117,27 @@ export class Planner {
   times() {
     return checkedTimes(this.sql.exec("SELECT morning,evening,revision FROM schedule WHERE id=1").toArray()[0]);
   }
+  pushKeys() {
+    const [row] = this.sql.exec("SELECT public,private,contact FROM push_keys WHERE id=1").toArray();
+    return row && { publicKey: String(row.public), privateKey: String(row.private), contact: String(row.contact) };
+  }
+  async alerts() {
+    if (!this.sql.exec("SELECT 1 FROM devices LIMIT 1").toArray().length) return;
+    const now = () => ({ rows: checked(JSON.parse(this.read().rows)), now: Date.now() });
+    const { rows, now: time } = now();
+    await this.push.tick(rows, time, now);
+  }
   planner() {
     const { version, rows } = this.read();
     return json('{"version":' + version + ',"rows":' + rows + ',"shared":' + JSON.stringify(this.times()) + "}");
   }
   // The owner key may do everything. A paired device may only sync.
-  async allowed(request: Request, pathname: string) {
-    if (await authorized(request, this.key)) return true;
+  async caller(request: Request, pathname: string) {
+    if (await authorized(request, this.key)) return "owner";
     const token = bearer(request);
-    return !!token && !pathname.startsWith("/api/device/") &&
-      this.sql.exec("SELECT 1 FROM device_tokens WHERE token_hash=? AND revoked_at IS NULL", hex(await digest(token))).toArray().length === 1;
+    if (!token || pathname.startsWith("/api/device/")) return;
+    const [device] = this.sql.exec("SELECT id FROM device_tokens WHERE token_hash=? AND revoked_at IS NULL", hex(await digest(token))).toArray();
+    return device && String(device.id);
   }
   // The same rules as scripts/private.ts. Codes and tokens are stored only as hashes.
   async device(action: string, body: string) {
@@ -114,7 +153,9 @@ export class Planner {
     const { id, code, label = "New device" } = JSON.parse(body);
     if (action === "revoke") {
       if (typeof id !== "string" || !/^device:[a-f0-9]{16}$/.test(id)) return status(400);
-      return status(this.sql.exec("UPDATE device_tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL RETURNING id", now, id).toArray().length ? 204 : 404);
+      if (!this.sql.exec("UPDATE device_tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL RETURNING id", now, id).toArray().length) return status(404);
+      this.push.revoke(id);
+      return status(204);
     }
     if (typeof code !== "string" || !/^[A-Z2-9]{8}$/.test(code) || typeof label !== "string" || label.length > 80) return status(400);
     const token = hex(random(32)), created = "device:" + hex(random(8));
@@ -124,14 +165,26 @@ export class Planner {
     return json(JSON.stringify({ token, id: created, createdAt: now }));
   }
   async fetch(request: Request) {
-    const { pathname } = new URL(request.url);
+    const { pathname, origin } = new URL(request.url);
+    if (pathname === "/alerts") { // Only the schedule can reach this. The Worker refuses it from outside.
+      await this.alerts();
+      return status(204);
+    }
     const chat = pathname === "/mcp"; // The Worker has already checked the chat key.
-    if (!chat && pathname !== "/api/device/pair" && !await this.allowed(request, pathname)) return status(401);
+    if (!chat && pathname !== "/api/device/pair" && !await this.caller(request, pathname)) return status(401);
     if (!(chat ? ["POST"] : methods[pathname]).includes(request.method)) return status(405);
     if (pathname === "/api/device/list")
       return json(JSON.stringify({ devices: this.sql.exec("SELECT id,label,created_at,revoked_at FROM device_tokens ORDER BY created_at DESC").toArray() }));
+    if (pathname === "/api/push" && request.method === "GET") {
+      // Created once and kept, because browsers tie each subscription to this key.
+      if (!this.pushKeys()) {
+        const { publicKey, privateKey } = await createKeys();
+        this.sql.exec("INSERT OR IGNORE INTO push_keys VALUES(1,?,?,?)", publicKey, privateKey, origin);
+      }
+      return json(JSON.stringify({ publicKey: this.pushKeys()!.publicKey, times: this.current }));
+    }
     if (request.method === "GET") return this.planner();
-    const max = pathname === "/api/tasks" ? limit + 100 : chat ? 65_536 : 512;
+    const max = pathname === "/api/tasks" ? limit + 100 : chat ? 65_536 : pathname === "/api/push" ? 8192 : 512;
     if (Number(request.headers.get("Content-Length")) > max) return status(413);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > max) return status(413);
@@ -142,11 +195,20 @@ export class Planner {
     }
     try {
       if (pathname.startsWith("/api/device/")) return await this.device(pathname.slice(12), body);
+      if (pathname === "/api/push") {
+        const device = JSON.parse(body), caller = await this.caller(request, pathname);
+        if (!caller) return status(401); // Revoked while sending.
+        if (request.method === "PUT" && !this.pushKeys()) return status(409); // The browser must fetch the key first.
+        const changed = request.method === "PUT" ? this.push.register(device, Date.now(), caller) : this.push.remove(device, caller);
+        return status(changed ? 204 : 403);
+      }
       if (pathname === "/api/schedule") {
         const { morning, evening, revision } = checkedTimes(JSON.parse(body));
         const saved = this.sql.exec("UPDATE schedule SET morning=?,evening=?,revision=revision+1 WHERE id=1 AND revision=? RETURNING revision",
           morning, evening, revision).toArray();
-        return saved.length ? json(JSON.stringify(this.times())) : status(409);
+        if (!saved.length) return status(409);
+        Object.assign(this.current, { morning, evening });
+        return json(JSON.stringify(this.times()));
       }
       const { version, rows } = JSON.parse(body);
       if (!Number.isSafeInteger(version)) return status(400);

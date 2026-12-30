@@ -47,7 +47,7 @@ try {
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/, path);
   }
   for (const [path, token, status] of [["/api/tasks", "", 401], ["/api/tasks", chat, 401], ["/mcp", key, 401], ["/mcp", "", 401],
-    ["/api/question/current", key, 404], ["/api/push", key, 503], ["/wrangler.jsonc", "", 404]])
+    ["/api/question/current", key, 404], ["/api/push", chat, 401], ["/alerts", key, 404], ["/wrangler.jsonc", "", 404]])
     assert.equal((await send(path, { token })).status, status, path);
   console.log("App files are public, planner data and chat need their own keys");
 
@@ -70,6 +70,13 @@ try {
   assert.equal((await send("/api/schedule", { method: "PUT", body: JSON.stringify(times) })).status, 409);
   console.log("Sync keeps the private server's rules");
 
+  const { publicKey, times: shown } = await (await send("/api/push")).json();
+  assert.match(publicKey, /^B[\w-]{86}$/);
+  assert.equal(shown.morning, "07:30");
+  const subscription = { endpoint: "https://web.push.apple.com/synthetic", keys: { auth: "A".repeat(22), p256dh: publicKey } };
+  for (const [method, body, status] of [["PUT", { ...subscription, endpoint: "https://example.test/x" }, 400], ["PUT", subscription, 204], ["DELETE", subscription, 204]])
+    assert.equal((await send("/api/push", { method, body: JSON.stringify(body) })).status, status);
+
   const device = (action, body, token = key) => send("/api/device/" + action, { method: body === undefined ? "GET" : "POST", body: body && JSON.stringify(body), token });
   for (const token of ["", chat, "0".repeat(64)]) {
     assert.equal((await device("invite", {}, token)).status, 401);
@@ -91,6 +98,7 @@ try {
   await stop();
   await start("DAYMARK_KEY:" + key, "DAYMARK_CHAT_KEY:" + chat);
   assert.equal((await send("/api/tasks", { token: phone.token })).status, 200);
+  assert.equal((await (await send("/api/push")).json()).publicKey, publicKey); // Subscriptions stay valid.
   const { devices } = await (await device("list")).json();
   assert.deepEqual(devices.map(d => [d.id, d.label, d.revoked_at]), [[phone.id, "Synthetic phone", null]]);
   assert.doesNotMatch(JSON.stringify(devices), new RegExp(phone.token));

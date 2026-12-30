@@ -34,9 +34,12 @@ Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3
 - Your tasks are stored in your Cloudflare account. Cloudflare encrypts its disks but can technically read them.
 - To cut Claude off, set a new DAYMARK_CHAT_KEY.
 - Deleted or changed text can remain in the undo history for up to 24 hours, and is removed by the next chat change after that.
-- Alerts while Daymark is closed and server check-in questions are not available here yet. Reminders in the open app,
-  calendar alarm export and copy and paste check-ins work.
+- Alerts while Daymark is closed need no extra keys. On each device open Private sync → **Deadline alerts while
+  closed**, choose **Check push setup** and then enable them. On iPhone, add Daymark to the Home Screen first.
+  They arrive within about a minute, contain no task text and cover synced deadlines. You can add daily check-ins.
+- Server check-in questions are not available here yet. A daily check-in alert can therefore arrive even if
+  you already answered on another device. Copy and paste check-ins work.
 - Download a backup now and then. See “Back up and restore” in the app footer.
 
 After building, `node scripts/cloud-test.mjs` tests this in Cloudflare’s local runtime without an account.
-It does not prove a live deployment. After deploying, check once that sync, pairing and the Claude connector work.
+It does not prove a live deployment. After deploying, check once that sync, pairing, a closed-app alert and the Claude connector work.

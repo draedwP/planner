@@ -1,10 +1,15 @@
-import type { DatabaseSync } from "node:sqlite";
 import type { Entry } from "../src/plan.ts";
 import { deadlineTarget } from "../src/reminders/target.ts";
 import { period } from "../src/daily.ts";
 import { coach } from "../src/coach/coach.ts";
 import { DAY, dailyInstant, defaults, reminders } from "../src/reminders/schedule.ts";
 
+// The part of node:sqlite used here, so the cloud version can supply its own storage.
+type Value = string | number;
+export type Database = {
+  exec(query:string): unknown;
+  prepare(query:string): { run(...values:Value[]): {changes:number|bigint}; get(...values:Value[]): unknown; all(...values:Value[]): unknown[] };
+};
 type Device = { endpoint: string; keys: {auth:string; p256dh:string} };
 type Send = (device: Device, body:string, ttl:number) => Promise<unknown>;
 const hosts = new Set(["web.push.apple.com","fcm.googleapis.com","updates.push.services.mozilla.com"]);
@@ -20,22 +25,45 @@ function validate(device: Device) {
   return {endpoint:url.href, keys:{auth:device.keys.auth,p256dh:device.keys.p256dh}};
 }
 
-export function delivery(db:DatabaseSync, send:Send,
+export function delivery(db:Database, send:Send,
   times = {morning:"08:30", evening:"20:30"}, answered = (_slot:string)=>false) {
   db.exec(`CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY, subscription TEXT, since INTEGER);
-    CREATE TABLE IF NOT EXISTS delivered(endpoint TEXT, alarm TEXT, expires INTEGER, PRIMARY KEY(endpoint,alarm))`);
+    CREATE TABLE IF NOT EXISTS delivered(endpoint TEXT, alarm TEXT, expires INTEGER, PRIMARY KEY(endpoint,alarm));
+    CREATE TABLE IF NOT EXISTS subscribers(endpoint TEXT PRIMARY KEY, owner TEXT)`);
   const remove = db.prepare("DELETE FROM devices WHERE endpoint=?");
   const stillRegistered = db.prepare("SELECT 1 FROM devices WHERE endpoint=? AND subscription=? AND since=?");
+  function forget(endpoint:string) {
+    remove.run(endpoint);
+    db.prepare("DELETE FROM subscribers WHERE endpoint=?").run(endpoint);
+  }
+  // A paired device may change only its own subscription. The same browser, paired again,
+  // is recognized by the subscription's keys, because an address alone proves nothing.
+  function mayChange(endpoint:string, keys:Device["keys"] | undefined, caller:string) {
+    const saved = db.prepare("SELECT subscription,owner FROM devices LEFT JOIN subscribers USING(endpoint) WHERE endpoint=?")
+      .get(endpoint) as {subscription:string; owner:string|null} | undefined;
+    if (!saved || caller === "owner" || saved.owner === caller) return true;
+    const own = (JSON.parse(saved.subscription) as Device).keys;
+    return keys?.auth === own.auth && keys?.p256dh === own.p256dh;
+  }
   let running = false;
   return {
-    register(input:Device & {checkIns?:boolean}, now:number) {
+    register(input:Device & {checkIns?:boolean}, now:number, caller = "owner") {
       const device = validate(input);
+      if (!mayChange(device.endpoint,device.keys,caller)) return false;
       db.prepare("INSERT INTO devices VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription")
         .run(device.endpoint,JSON.stringify({...device,checkIns:input.checkIns===true}),now);
+      db.prepare("INSERT OR REPLACE INTO subscribers VALUES(?,?)").run(device.endpoint,caller);
+      return true;
     },
-    remove(endpoint:string) {
-      remove.run(endpoint);
+    // Stops alerts for one revoked device, whichever browser subscriptions it made.
+    revoke(owner:string) {
+      for (const {endpoint} of db.prepare("SELECT endpoint FROM subscribers WHERE owner=?").all(owner) as {endpoint:string}[]) this.remove({endpoint});
+    },
+    remove({endpoint,keys}:{endpoint:string; keys?:Device["keys"]}, caller = "owner") {
+      if (!mayChange(endpoint,keys,caller)) return false;
+      forget(endpoint);
       db.prepare("DELETE FROM delivered WHERE endpoint=?").run(endpoint);
+      return true;
     },
     async tick(rows:Entry[], now:number, refresh?:()=>{rows:Entry[];now:number}) {
       if (running) return;
@@ -56,7 +84,7 @@ export function delivery(db:DatabaseSync, send:Send,
         if (!due.length) return;
         let recheck = false;
         const claim = db.prepare("INSERT OR IGNORE INTO delivered VALUES(?,?,?)");
-        for (const record of db.prepare("SELECT * FROM devices").all()) {
+        for (const record of db.prepare("SELECT * FROM devices").all() as {endpoint:string;subscription:string;since:number}[]) {
           const subscription = JSON.parse(String(record.subscription));
           const device = validate(subscription);
           for (const alarm of due) {
@@ -86,7 +114,7 @@ export function delivery(db:DatabaseSync, send:Send,
             } catch (error) {
               const code = (error as {statusCode?:number})?.statusCode;
               if (code===404 || code===410) {
-                if (stillRegistered.get(device.endpoint,record.subscription,record.since)) remove.run(device.endpoint);
+                if (stillRegistered.get(device.endpoint,record.subscription,record.since)) forget(device.endpoint);
                 break;
               }
               db.prepare("DELETE FROM delivered WHERE endpoint=? AND alarm=?").run(device.endpoint,alarm.key);

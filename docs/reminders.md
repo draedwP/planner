@@ -71,6 +71,9 @@ server sends a generic message tag without the task title. Local browser
 notifications can still show titles. Disable push separately on each device
 before retiring it. Stopping automatic sync does not unregister push.
 
+The [free cloud version](cloud.md) uses the same rules, checks once a minute and creates its own
+push keys, so the DAYMARK_PUSH settings are not needed there.
+
 ### Morning and evening push
 
 After checking push setup, select **Include daily check-ins** before enabling

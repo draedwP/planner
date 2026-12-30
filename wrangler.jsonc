@@ -6,6 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "triggers": { "crons": ["* * * * *"] }, // Sends due alerts while the app is closed.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
