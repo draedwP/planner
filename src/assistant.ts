@@ -77,7 +77,10 @@ export function applyAssistantAction(rows: readonly Entry[], preview: AssistantP
   const target = rows.find(row => row.id === ("id" in preview.action ? preview.action.id : ""));
   if (!target || target.revision !== ("expectedRevision" in preview.action ? preview.action.expectedRevision : -1)) throw Error("Refresh tasks and review the command again.");
   if (preview.action.kind === "complete") return rows.map(row => row.id === target.id ? { ...row, done: true, nextStep: null, revision: row.revision + 1 } : row);
-  if (preview.action.kind === "progress") return rows.map(row => row.id === target.id ? { ...row, nextStep: preview.action.nextStep, revision: row.revision + 1 } : row);
+  if (preview.action.kind === "progress") {
+    const nextStep = (preview.action as Extract<AssistantAction, { kind: "progress" }>).nextStep;
+    return rows.map(row => row.id === target.id ? { ...row, nextStep, revision: row.revision + 1 } : row);
+  }
   if (preview.action.kind === "delete") return remove([...rows], [target]);
   throw Error("This assistant action is read-only.");
 }
