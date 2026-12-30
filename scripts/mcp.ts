@@ -46,7 +46,9 @@ async function commit(steps: readonly Step[]) {
         if (attempt) throw Error("The task was edited while saving. List the tasks to see their current state.");
         throw error;
       }
-      await request(JSON.stringify({ version, rows: next }));
+      // A competing device may have saved after load(). Treat 409 as a retry,
+      // not as success; confirm_change must never report an unverified write.
+      if (await request(JSON.stringify({ version, rows: next })) === null) continue;
     } catch (error) {
       if (!(error instanceof Unreachable)) throw error;
       await new Promise(done => setTimeout(done, 300 * (attempt + 1)));
