@@ -10,7 +10,7 @@ import { createKeys, sendPush } from "./webpush.ts";
 // Daymark in the owner's own Cloudflare account: the app, private sync and the chat connection.
 // One Durable Object holds the planner, so saves happen one at a time.
 type Row = Record<string, string | number>;
-type Context = { storage: { sql: { exec(query: string, ...values: (string | number)[]): { toArray(): Row[]; rowsWritten: number } } } };
+type Context = { storage: { transactionSync<T>(work: () => T): T; sql: { exec(query: string, ...values: (string | number)[]): { toArray(): Row[]; rowsWritten: number } } } };
 type Env = {
   DAYMARK_KEY?: string;
   DAYMARK_CHAT_KEY?: string;
@@ -61,6 +61,7 @@ export default {
 };
 
 export class Planner {
+  storage: Context["storage"];
   sql: Context["storage"]["sql"];
   answer: ReturnType<typeof createChat>;
   key: string;
@@ -68,6 +69,7 @@ export class Planner {
   push: ReturnType<typeof delivery>;
   constructor(context: Context, env: Env) {
     this.key = env.DAYMARK_KEY ?? "";
+    this.storage = context.storage;
     this.sql = context.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS planner(id INTEGER PRIMARY KEY, version INTEGER, rows TEXT);
       INSERT OR IGNORE INTO planner VALUES(1,0,'[]');
@@ -137,7 +139,7 @@ export class Planner {
   answered(slot: string) {
     return this.sql.exec("SELECT 1 FROM answered_slots WHERE slot=?", slot).toArray().length === 1;
   }
-  // The same rules as scripts/private.ts. Nothing here waits, so a confirmation is saved completely or not at all.
+  // The same rules as scripts/private.ts.
   question(pathname: string, method: string, body: string) {
     const { version, rows: saved } = this.read();
     const rows = checked(JSON.parse(saved));
@@ -237,7 +239,10 @@ export class Planner {
     }
     try {
       if (pathname.startsWith("/api/device/")) return await this.device(pathname.slice(12), body);
-      if (pathname.startsWith("/api/question")) return this.question(pathname, request.method, body);
+      if (pathname.startsWith("/api/question")) {
+        // A confirmation is saved completely or not at all.
+        return this.storage.transactionSync(() => this.question(pathname, request.method, body));
+      }
       if (pathname === "/api/push") {
         const device = JSON.parse(body), caller = await this.caller(request, pathname);
         if (!caller) return status(401); // Revoked while sending.

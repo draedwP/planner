@@ -59,6 +59,21 @@ test("a stale preview, a wrong reply and an unknown device change nothing", asyn
   assert.equal((await send("/api/question", "PUT", { change, receipt })).status, 409);
   assert.equal((await read()).rows[0].done, false);
 });
+test("a confirmation that fails halfway saves nothing and can be repeated", async t => {
+  const { fault, send, read, reply, verify } = await ready(t);
+  const { token } = await (await send("/api/question/current")).json() as Card;
+  const { change, receipt } = await (await reply(token + " DONE")).json() as Preview;
+  const before = await read();
+  for (const query of ["INSERT INTO answered_slots", "INSERT INTO question_receipts", "DELETE FROM question_receipts"]) {
+    fault.on = query;
+    assert.equal((await send("/api/question", "PUT", { change, receipt })).status, 400, query);
+    fault.on = "";
+    assert.deepEqual(await read(), before, query);
+    assert.equal((await verify(receipt)).status, 404, query);
+  }
+  assert.equal((await send("/api/question", "PUT", { change, receipt })).status, 200);
+  assert.equal((await verify(receipt)).status, 200);
+});
 test("an answered check-in sends no alert", async t => {
   const { send, tick, reply } = await ready(t, morning - 60_000);
   let sent = 0;
