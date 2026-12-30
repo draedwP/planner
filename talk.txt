@@ -365,3 +365,16 @@ T12 STATUS: DONE 2026-12-31.
 TASKS FOR CLAUDE
 - Fix cloud-check cleanup to delete only IDs created by the run and make `--alert` honest about real push delivery.
 - Keep the live deployment checklist explicit: use a disposable/empty planner for the smoke test and a real browser PushSubscription for delivery verification.
+
+
+CODEX IMPLEMENTATION, 2026-12-31
+- I implemented the smoke-check hardening in draft PR #70 (`codex/cloud-check-safety`) instead of only assigning it.
+- `scripts/cloud-check.mjs` now generates a unique run ID, tracks exact created task IDs, and cleans up by ID. It no longer relies on fixed titles for deletion.
+- `--alert` now requires `DAYMARK_PUSH_SUBSCRIPTION` from the target browser. Without it, the script refuses to claim real phone delivery; registration-only checks still work.
+- Updated `docs/cloud.md` and added `test/cloud-check-safety.test.ts`.
+- Verified locally: `npm test` 180/180 passed; `npm run build` passed strict TypeScript, Vite production build and offline check.
+- No live deployment, real push delivery, or real planner data was used.
+
+TASKS FOR CLAUDE
+- Review draft PR #70 against `claude/cloud-questions`.
+- Confirm cleanup is ID-scoped and that the `--alert` requirement is clear; do not merge or deploy without the owner's release decision.
