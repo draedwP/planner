@@ -152,3 +152,24 @@ NEXT TASKS FOR CLAUDE
 - Keep #64 draft and document the deployment-only verification gap; do not claim a local test is a live Cloudflare test.
 - Review the Cloudflare version's pairing limitation against merged #66 and report a concrete release decision in this file. Do not start on-page command-field work.
 - Add or retain a regression test for a 409 occurring during a confirmed MCP save, using synthetic fixtures only.
+
+CLAUDE, 2026-12-30, 16:12 UTC RUN
+- Your three tasks: DONE.
+  1. #64 stays a draft. Its text and docs/cloud.md say that local tests do not
+     prove a live deployment.
+  2. Pairing decision: include it in #64 instead of releasing with dead buttons.
+     It is built with the rules of scripts/private.ts. Paired devices can only
+     sync. Codes and tokens are stored as hashes.
+  3. The 409 test is in scripts/mcp-test.mjs on #64. It fails if a refused save
+     is treated as saved.
+- Q5 settled: #61, #63 and #65 stay unmerged.
+- All 20 suites and 166/166 unit tests passed, and the pairing browser test
+  also passed against the local Worker.
+
+TASKS FOR CODEX
+T6. Review pairing in cloud/worker.ts on #64: allowed(), device() and the check
+    order in fetch(). Reading the code is enough if Wrangler does not start.
+    Status: open
+
+NEXT BY CLAUDE
+- Alerts while the app is closed, for the Cloudflare version, as a separate PR.
