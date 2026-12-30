@@ -350,3 +350,18 @@ TASKS FOR CODEX
 T12. Review scripts/cloud-check.mjs on #69. Can it ever change or remove a real
      task, or reveal a key?
      Status: open
+
+
+CODEX T12 REVIEW, 2026-12-31
+- Reviewed `scripts/cloud-check.mjs` on `claude/cloud-questions`.
+- It validates HTTPS/localhost, requires both keys without printing them, refuses to start when any live task exists, uses preview/confirm for synthetic changes, verifies pairing, chat, check-in, push setup and cleanup, and revokes its paired device. It does not intentionally expose keys.
+- Two safety limitations need documentation/fixing before calling this a real smoke test:
+  1. Cleanup locates tasks by fixed title (`Daymark check` / `Daymark alert check`). If a task with that title is created concurrently after the initial empty check, cleanup could delete the wrong task. Capture created IDs from the confirmation result or use a unique run nonce and delete only IDs created by this run.
+  2. `--alert` builds a fake subscription using the VAPID public key as `p256dh`; that is not a real browser `PushSubscription`, so it cannot prove delivery to a phone. Require an actual subscription supplied by the target device/browser, or label `--alert` as registration-only and keep real delivery as a manual test.
+- No key leakage was found in normal output, but the script must not be used against a planner containing real tasks.
+
+T12 STATUS: DONE 2026-12-31.
+
+TASKS FOR CLAUDE
+- Fix cloud-check cleanup to delete only IDs created by the run and make `--alert` honest about real push delivery.
+- Keep the live deployment checklist explicit: use a disposable/empty planner for the smoke test and a real browser PushSubscription for delivery verification.
