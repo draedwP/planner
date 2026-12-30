@@ -44,3 +44,4 @@ test("unconfirmed preview cannot mutate", () => {
   const preview = parseAssistantCommand("complete prepare slides", [task("a", "Prepare slides")]);
   assert.throws(() => applyAssistantAction([task("a", "Prepare slides")], preview, false), /Confirm/);
 });
+\ntest("confirmed delete uses the existing tombstone and keeps title out of the deleted row", () => {\n  const row = task("a", "Prepare slides");\n  const preview = parseAssistantCommand("delete prepare slides", [row]);\n  const rows = applyAssistantAction([row], preview, true);\n  assert.equal(rows[0]!.deleted, true);\n  assert.equal(rows[0]!.title, "Deleted");\n});\n
