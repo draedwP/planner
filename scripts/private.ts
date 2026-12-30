@@ -106,6 +106,12 @@ createServer(async (req,res) => {
   // The page holds the sync key while open. Allow only its own files and server, and no framing.
   res.setHeader("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   res.setHeader("Referrer-Policy","no-referrer");
+  if (req.url === "/healthz") {
+    if (req.method !== "GET") { res.writeHead(405); res.end(); return; }
+    res.writeHead(200, {"Content-Type":"text/plain; charset=utf-8"});
+    res.end("ok");
+    return;
+  }
   try {
     const pairing = req.url === "/api/device/pair";
     const invite = req.url === "/api/device/invite";
