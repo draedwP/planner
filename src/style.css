@@ -88,6 +88,17 @@ h2 {
   letter-spacing: -0.7px;
   margin: 16px 0 26px;
 }
+.capture {
+  margin: 0 0 26px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #171d23;
+}
+.capture label { display: block; font-weight: 650; margin-bottom: 8px; }
+.capture > div { display: flex; gap: 8px; }
+.capture input { flex: 1; min-width: 0; }
+.capture small { display: block; margin-top: 7px; color: #aab6c2; }
 h3 {
   margin: 25px 0 16px;
 }
@@ -263,6 +274,8 @@ form .primary {
   color: #c7c5ff;
 }
 @media (max-width: 760px) {
+  .capture > div { display: block; }
+  .capture button { width: 100%; margin-top: 8px; }
   .grid {
     display: block;
   }
