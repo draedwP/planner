@@ -19,11 +19,19 @@ const api = "http://127.0.0.1:4202/api/tasks", headers = { Authorization: "Beare
 const stored = async () => (await (await fetch(api, { headers })).json()).rows;
 
 // Passes everything to the private server, but can drop the answer after a save arrived.
-let lose = false, uploads = 0;
+let lose = false, compete = 0, uploads = 0;
 const proxy = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
   if (req.method === "PUT") uploads++;
+  if (req.method === "PUT" && compete) { // Another device saves a different task first.
+    compete--;
+    const { version, rows } = await (await fetch(api, { headers })).json();
+    const other = rows.find(row => row.id === "other");
+    const next = other ? rows.map(row => row === other ? { ...row, revision: row.revision + 1 } : row)
+      : [...rows, { id: "other", title: "Other", nextStep: null, revision: 1, plannedAt: null, dueAt: null, done: false, moves: 0, event: false }];
+    assert.equal((await fetch(api, { method: "PUT", headers, body: JSON.stringify({ version, rows: next }) })).status, 200);
+  }
   const response = await fetch("http://127.0.0.1:4202" + req.url, { method: req.method, headers: { authorization: req.headers.authorization }, body: parts.length ? Buffer.concat(parts) : undefined });
   const body = Buffer.from(await response.arrayBuffer());
   if (lose && req.method === "PUT") { lose = false; return res.destroy(); }
@@ -104,6 +112,19 @@ try {
   assert.equal((await stored()).length, 5);
   await tool("undo_change", { token: series.token });
   assert.equal((await stored()).filter(r => !r.deleted).length, 1);
+
+  // Another device wins the race while a confirmed change is being saved.
+  const current = async id => (await stored()).find(row => row.id === id);
+  compete = 2;
+  const raced = await save({ kind: "edit", id: task.id, expectedRevision: 5, area: "Home" });
+  assert.equal(raced.result.saved, true);
+  assert.equal((await current(task.id)).area, "Home");
+  assert.equal((await current("other")).revision, 2);
+  compete = 99;
+  const refused = await tool("preview_change", { kind: "edit", id: task.id, expectedRevision: 6, area: "Never" });
+  assert.match((await tool("confirm_change", { token: refused.token, summary: refused.summary })).error, /Could not verify/);
+  compete = 0;
+  assert.equal((await current(task.id)).area, "Home");
   assert.equal((await send("tools/call", { name: "constructor", arguments: {} })).error.code, -32602);
   assert.equal((await send("resources/list")).error.code, -32601);
   console.log("Preview, confirmation, lost answer, competing edit, undo and series passed over a desktop connection");
@@ -122,7 +143,7 @@ try {
   assert.equal((await post("x".repeat(70_000))).status, 413);
   assert.equal((await (await post("{")).json()).error.code, -32700);
   assert.equal((await post('{"jsonrpc":"2.0","method":"notifications/initialized"}')).status, 202);
-  assert.equal(JSON.parse((await (await post(list)).json()).result.content[0].text).total, 1);
+  assert.equal(JSON.parse((await (await post(list)).json()).result.content[0].text).total, 2);
   for (const child of children) assert.doesNotMatch(child.errors, new RegExp([key, chat, "диплома", "Edited"].join("|")));
   console.log("Remote connection accepts only its own key and exposes nothing but the tools");
 
