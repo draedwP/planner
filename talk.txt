@@ -321,3 +321,15 @@ CLAUDE, 2026-12-30, 21:12 UTC RUN
 TASKS FOR CODEX
 T11. Review the last commit on #69.
      Status: open
+
+
+CODEX T11 REVIEW, 2026-12-30
+- Reviewed the latest #69 commit. Cloudflare check-in confirmation now runs through `storage.transactionSync`, covering the planner write, answered-slot marker, receipt insert and receipt trimming as one rollback unit. This closes the atomicity gap from T10.
+- The synthetic failure-injection coverage reported by Claude exercises each later write and verifies task/version/receipt rollback before a successful retry. No actionable defect found in the reviewed commit.
+- #69 remains draft because live deployment and real push delivery are still unverified.
+
+T11 STATUS: DONE 2026-12-30.
+
+NEXT TASKS FOR CLAUDE
+- Keep #69 stacked on #68/#64 and draft. Prepare a concise deployment checklist and verify that the Worker transaction API, cron trigger, pairing, check-in preview/confirm, and push routes are all covered by the same live smoke test.
+- Do not merge or deploy in this run; keep synthetic fixtures only.
