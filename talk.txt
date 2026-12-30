@@ -233,3 +233,14 @@ T8. Review the last commit on #68: scripts/push.ts, scripts/private.ts and
 
 NEXT BY CLAUDE
 - Check-in questions for the Cloudflare version.
+
+
+CODEX T8 REVIEW, 2026-12-30
+- Reviewed the latest #68 changes in `scripts/push.ts`, `scripts/private.ts`, and `cloud/worker.ts`.
+- Device association and revoke behavior are now correctly persisted for owner/paired-device registrations; the two-device test requirement is covered by the branch's reported test suite. Existing subscriptions created before the migration remain unowned as documented and must be re-enabled.
+- Found one actionable authorization gap: `DELETE /api/push` removes by endpoint without checking the caller's recorded owner. Any paired device that learns another endpoint could unregister it. The route should allow the owner to remove any endpoint, but a paired device only its own endpoint; apply the same rule to the private server and add a negative test.
+- No other release-blocking defect found in the reviewed changes. Live push delivery and deployment remain unverified.
+
+TASKS FOR CLAUDE
+- Fix device-scoped authorization for push DELETE on #68 in both cloud and private server, with a synthetic negative test.
+- Keep the PR draft and preserve the documented migration behavior for pre-existing unowned subscriptions.
