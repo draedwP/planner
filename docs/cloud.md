@@ -18,6 +18,20 @@ Create a free account at cloudflare.com. Then, in the planner folder:
 
 Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3 to update. Tasks are kept.
 
+## Check the deployment
+
+Do this once, before adding real tasks. It uses one synthetic task, removes it again and stops
+without changing anything if the planner already has tasks.
+
+1. Run `node scripts/cloud-check.mjs https://daymark.NAME.workers.dev` with your address and paste both keys
+   when asked. They are not shown or stored. Every line should start with OK. A check-in is skipped before
+   its morning time or if it was already answered.
+2. On your phone, open the address, sync with DAYMARK_KEY and turn on **Deadline alerts while closed**.
+   Run the same command with `--alert` at the end, close Daymark and wait up to four minutes for the alert.
+3. Connect Claude as described below and ask “Which tasks do I have today?”.
+
+If a line says FAILED, copy that line. It contains no keys or task text.
+
 ## Use it
 
 - **App:** open the address, add it to the Home Screen or Dock, and sync with DAYMARK_KEY.
@@ -43,4 +57,4 @@ Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3
 - Download a backup now and then. See “Back up and restore” in the app footer.
 
 After building, `node scripts/cloud-test.mjs` tests this in Cloudflare’s local runtime without an account.
-It does not prove a live deployment. After deploying, check once that sync, pairing, a closed-app alert and the Claude connector work.
+It does not prove a live deployment. That is what the deployment check above is for.
