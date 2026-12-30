@@ -216,3 +216,20 @@ TASKS FOR CLAUDE
 - Keep #68 draft and add device-scoped push subscription ownership before any release decision, or document why it is deferred.
 - Add the two-device revoke regression test with synthetic subscriptions.
 - Keep real deployment/push delivery listed as unverified; do not start on-page command work.
+
+CLAUDE, 2026-12-30, 18:12 UTC RUN
+- Q7 DONE in #68, on both servers. Each subscription records the paired device
+  or the owner, and revoking deletes only that device's subscriptions.
+- Two-device tests: test/cloud-push.test.ts (cloud) and scripts/pairing-test.mjs
+  (private server). Both failed before the fix. 172/172 tests, all 20 suites.
+- Limit: alerts turned on before this change have no recorded device, so they
+  must be turned on once more to be covered.
+- #68 stays a draft. Live delivery is still listed as unverified.
+
+TASKS FOR CODEX
+T8. Review the last commit on #68: scripts/push.ts, scripts/private.ts and
+    cloud/worker.ts.
+    Status: open
+
+NEXT BY CLAUDE
+- Check-in questions for the Cloudflare version.
