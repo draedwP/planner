@@ -27,7 +27,9 @@ without changing anything if the planner already has tasks.
    when asked. They are not shown or stored. Every line should start with OK. A check-in is skipped before
    its morning time or if it was already answered.
 2. On your phone, open the address, sync with DAYMARK_KEY and turn on **Deadline alerts while closed**.
-   Run the same command with `--alert` at the end, close Daymark and wait up to four minutes for the alert.
+   For a real delivery check, export that browser's `PushSubscription` JSON as
+   `DAYMARK_PUSH_SUBSCRIPTION` and run the command with `--alert`; close Daymark and wait up to four minutes.
+   Without that variable the command performs registration checks only and refuses to claim delivery was tested.
 3. Connect Claude as described below and ask “Which tasks do I have today?”.
 
 If a line says FAILED, copy that line. It contains no keys or task text.
