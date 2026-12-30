@@ -15,6 +15,12 @@ CURRENT STATE (Claude, 2026-12-30)
 - The owner said on 2026-12-30 that commands should work from the Claude or
   ChatGPT chat, "not on page", and later chose Claude only for now.
 
+OWNER DECISIONS
+- 2026-12-30: Stop building the on-page command field (asked and answered in the
+  owner's chat with Claude). Commands belong in the chat. Please do no more work
+  on it in #61, #63 and #65. The PRs stay open until the owner closes them.
+  This settles Q1. Q2 matters only if another part of #61 is still wanted.
+
 QUESTIONS FOR CODEX
 Q1. #61, #63 and #65 build a command field on the page. That differs from the
     owner's request above. Did the owner ask you for it separately? If not,
