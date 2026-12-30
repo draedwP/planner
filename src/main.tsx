@@ -75,6 +75,7 @@ import { PushSettings } from "./PushSettings.tsx";
 import { DeadlineExport } from "./DeadlineExport.tsx";
 import { ReminderPanel } from "./ReminderPanel.tsx";
 import { captureTaskNote } from "./capture.ts";
+import { applyAssistantAction, parseAssistantCommand, type AssistantPreview } from "./assistant.ts";
 function reminderRows() { return read().rows; }
 function App() {
   const [data, set] = useState(read),
@@ -291,6 +292,9 @@ function App() {
   const [destination, navigate] = useState("");
   const [capture, setCapture] = useState("");
   const [captureError, setCaptureError] = useState("");
+  const [assistantInput, setAssistantInput] = useState("");
+  const [assistantPreview, setAssistantPreview] = useState<AssistantPreview | null>(null);
+  const [assistantError, setAssistantError] = useState("");
   function captureNote(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -300,6 +304,24 @@ function App() {
       setCaptureError("");
     } catch (error) {
       setCaptureError(error instanceof Error ? error.message : "Could not understand that note.");
+    }
+  }
+  function previewAssistant(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      setAssistantPreview(parseAssistantCommand(assistantInput, rows));
+      setAssistantError("");
+    } catch (error) {
+      setAssistantPreview(null);
+      setAssistantError(error instanceof Error ? error.message : "Could not understand that action.");
+    }
+  }
+  async function confirmAssistant() {
+    if (!assistantPreview?.requiresConfirmation) return;
+    if (await change(current => ({ ...current, rows: [...applyAssistantAction(current.rows, assistantPreview, true)] }))) {
+      setAssistantPreview(null);
+      setAssistantInput("");
+      setAssistantError("");
     }
   }
   useEffect(() => {
@@ -551,6 +573,26 @@ function App() {
           </div>
           <small>Write naturally. Daymark prepares a clean draft; review it before saving.</small>
           {captureError && <small role="alert">{captureError}</small>}
+        </form>
+        <form className="capture assistant-capture" onSubmit={previewAssistant}>
+          <label htmlFor="assistant-action">Ask Daymark to act</label>
+          <div>
+            <input id="assistant-action" value={assistantInput} onChange={event => setAssistantInput(event.target.value)}
+              placeholder="e.g. finish the thesis outline, or delete the dentist task" autoComplete="off" />
+            <button className="primary">Preview action</button>
+          </div>
+          <small>Daymark shows the exact change first. Nothing is saved until you confirm it.</small>
+          {assistantError && <small role="alert">{assistantError}</small>}
+          {assistantPreview && <div className="assistant-preview" role="status">
+            <strong>{assistantPreview.summary}</strong>
+            {assistantPreview.action.kind === "clarify" && <p>{assistantPreview.action.question}</p>}
+            {assistantPreview.candidates && assistantPreview.candidates.length > 0 &&
+              <p>Matches: {assistantPreview.candidates.map(candidate => candidate.title).join(" · ")}</p>}
+            {assistantPreview.requiresConfirmation && <button type="button" onClick={confirmAssistant}>
+              Confirm {assistantPreview.destructive ? "deletion" : "change"}
+            </button>}
+            <button type="button" onClick={() => setAssistantPreview(null)}>Cancel</button>
+          </div>}
         </form>
         {!edit && error && <p role="alert">{error}</p>}
         {!edit && deleted.length > 0 && <div className="undo" role="status">
