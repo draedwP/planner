@@ -54,7 +54,8 @@ export function parseAssistantCommand(input: string, rows: readonly Entry[]): As
     if (!("id" in found)) return found;
     if (progress) {
       const match = text.match(/(?:next step|следующий шаг)\s*:\s*(.+)$/i);
-      const next = clean(match?.[1] || "Write the next small step");
+      const rawNext = clean(match?.[1] || "Write the next small step");
+      const next = rawNext[0].toLocaleUpperCase() + rawNext.slice(1);
       return { action: { kind: "progress", id: found.id, expectedRevision: found.revision, nextStep: next }, summary: "Keep " + found.title + " open and save next step " + next + ".", requiresConfirmation: true, destructive: false, candidates: [found] };
     }
     const kind = destructive ? "delete" : "complete";
