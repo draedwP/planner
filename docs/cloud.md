@@ -28,6 +28,7 @@ without changing anything if the planner already has tasks.
    its morning time or if it was already answered.
 2. On your phone, open the address, sync with DAYMARK_KEY and turn on **Deadline alerts while closed**.
    Run the same command with `--alert` at the end, close Daymark and wait up to four minutes for the alert.
+   Only seeing it on the phone proves delivery. The other lines do not.
 3. Connect Claude as described below and ask “Which tasks do I have today?”.
 
 If a line says FAILED, copy that line. It contains no keys or task text.

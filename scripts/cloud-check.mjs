@@ -1,12 +1,15 @@
 // Checks a new cloud deployment from the outside: node scripts/cloud-check.mjs https://daymark.NAME.workers.dev
 // Uses one synthetic task and removes it again. Refuses to run on a planner that already has tasks.
-// Add --alert to also send a real alert to devices where alerts are enabled.
+// Add --alert to also send a real alert to devices where you turned alerts on in the app.
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 
 const [address] = process.argv.slice(2).filter(value => !value.startsWith("--"));
 const base = new URL(address ?? "missing:");
 if (base.protocol !== "https:" && base.hostname !== "127.0.0.1") throw Error("Give the https address of your deployment.");
+
+// Unique to this run, so cleaning up can never match a task from anywhere else.
+const run = crypto.randomUUID(), title = "Daymark check " + run, alertTitle = "Daymark alert check " + run;
 
 let hidden = false;
 const input = createInterface({ input: process.stdin, terminal: process.stdin.isTTY,
@@ -65,11 +68,11 @@ try {
 
   let device;
   const open = new Set();
-  const find = async title => (await planner()).rows.find(row => row.title === title && !row.deleted);
-  const add = async (title, dueAt) => {
-    open.add(title);
-    const token = await save({ kind: "add", title, ...(dueAt ? { dueAt } : {}) });
-    return { token, task: await find(title) };
+  const find = async name => (await planner()).rows.find(row => row.title === name && !row.deleted);
+  const add = async (name, dueAt) => {
+    open.add(name);
+    const token = await save({ kind: "add", title: name, ...(dueAt ? { dueAt } : {}) });
+    return { token, task: await find(name) };
   };
   try {
     step = "Pairing and sync";
@@ -82,29 +85,30 @@ try {
 
     step = "Chat preview, save and undo";
     const { version } = await planner();
-    await tool("preview_change", { kind: "add", title: "Daymark check" });
+    await tool("preview_change", { kind: "add", title });
     expect((await planner()).version, version, "a preview changed the planner");
-    const { token, task } = await add("Daymark check");
+    const { token, task } = await add(title);
     expect(!!task, true, "the confirmed task is missing");
     await tool("undo_change", { token });
-    expect(!!await find("Daymark check"), false, "undo did not remove the task");
+    expect(!!await find(title), false, "undo did not remove the task");
     passed();
 
     step = "Check-in preview and confirmation";
-    await add("Daymark check");
+    await add(title);
     const question = await send("/api/question/current", device.token);
     if (question.status === 204) console.log("--  " + step + ": skipped. It is before the morning time, or this check-in is already answered.");
     else {
       const card = await question.json();
       const { change, receipt } = await (await send("/api/question", device.token, "POST", card.token + " NEXT Second step")).json();
-      expect((await find("Daymark check")).nextStep, null, "a preview changed the task");
+      expect((await find(title)).nextStep, null, "a preview changed the task");
       expect((await send("/api/question", device.token, "PUT", { change, receipt })).status, 200, "the answer was not saved");
-      expect((await find("Daymark check")).nextStep, "Second step", "the answer is missing");
+      expect((await find(title)).nextStep, "Second step", "the answer is missing");
       expect((await send("/api/question/status", device.token, "POST", receipt)).status, 200, "the receipt is missing");
       expect((await send("/api/question", device.token, "PUT", { change, receipt })).status, 409, "an answer was accepted twice");
       passed();
     }
 
+    // A made-up subscription checks only turning alerts on and off. It never receives anything.
     step = "Alert setup";
     const { publicKey } = await (await send("/api/push", device.token)).json();
     const subscription = { endpoint: "https://web.push.apple.com/daymark-check", keys: { auth: "A".repeat(22), p256dh: publicKey } };
@@ -116,9 +120,9 @@ try {
       step = "Alert delivery";
       const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tallinn", hourCycle: "h23", year: "numeric",
         month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(Date.now() + 12 * 60_000).map(part => [part.type, part.value]));
-      const { task } = await add("Daymark alert check", `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`);
+      const { task } = await add(alertTitle, `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`);
       await save({ kind: "set-reminder", id: task.id, expectedRevision: task.revision, remindBefore: [10] });
-      console.log("??  " + step + ": close Daymark on your phone. An alert should arrive within 4 minutes.");
+      console.log("??  " + step + ": close Daymark on the phone where you turned alerts on. A real alert should arrive within 4 minutes.");
       if (process.stdin.isTTY && !/^y/i.test(await input.question("    Did it arrive? (y/n) "))) throw Error(step + ": no alert arrived");
       if (process.stdin.isTTY) passed();
     }
@@ -126,8 +130,8 @@ try {
     // Always tidy up, also after a failure.
     const failed = step;
     step = "Clean-up";
-    for (const title of open) {
-      const left = await find(title);
+    for (const name of open) {
+      const left = await find(name);
       if (left) await save({ kind: "delete", id: left.id, expectedRevision: left.revision });
     }
     if (device?.id) {
