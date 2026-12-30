@@ -112,6 +112,7 @@ function App() {
   const [pairingNote, setPairingNote] = useState("");
   const [pairingCode, setPairingCode] = useState("");
   const [deviceLabel, setDeviceLabel] = useState("");
+  const [devices, setDevices] = useState<readonly {id:string; label:string; created_at:number; revoked_at:number|null}[]>([]);
   useEffect(() => {
     if (data.deviceToken && access.current && !access.current.value) access.current.value = data.deviceToken;
   }, [data.deviceToken]);
@@ -146,6 +147,28 @@ function App() {
       if (access.current) access.current.value = result.token;
       setPairingNote("This device is paired. Sync to load your private planner.");
     } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not pair this device."); }
+  }
+  async function loadDevices() {
+    const token = access.current?.value;
+    if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
+    try {
+      const response = await fetch("/api/device/list", {headers:{Authorization:"Bearer "+token},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});
+      if (!response.ok) throw Error("Only the owner device can manage paired devices.");
+      const result = await response.json();
+      if (!Array.isArray(result.devices)) throw Error("The server returned an invalid device list.");
+      setDevices(result.devices);
+      setPairingNote("Paired devices refreshed.");
+    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not load paired devices."); }
+  }
+  async function revokeDevice(id:string) {
+    const token = access.current?.value;
+    if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
+    try {
+      const response = await fetch("/api/device/revoke", {method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});
+      if (!response.ok) throw Error("Could not revoke this device.");
+      setDevices(current=>current.map(device=>device.id===id ? {...device,revoked_at:Date.now()} : device));
+      setPairingNote("Device access revoked.");
+    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not revoke this device."); }
   }
   async function shareTimes() {
     const token = access.current?.value;
@@ -833,7 +856,14 @@ function App() {
               <div className="actions">
                 <button type="button" onClick={pairDevice}>Pair this device</button>
                 <button type="button" onClick={createPairingCode}>Create code on this device</button>
+                <button type="button" onClick={loadDevices}>Manage paired devices</button>
               </div>
+              {devices.length > 0 && <ul aria-label="Paired devices">
+                {devices.map(device=><li key={device.id}>
+                  {device.label} · {device.revoked_at ? "Revoked" : "Active"}
+                  {!device.revoked_at && <button type="button" onClick={()=>revokeDevice(device.id)}>Revoke</button>}
+                </li>)}
+              </ul>}
               <p role="status">{pairingNote}</p>
             </div>
             {automatic && <button disabled={busy} onClick={()=>{

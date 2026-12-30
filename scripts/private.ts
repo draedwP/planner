@@ -51,10 +51,11 @@ const bearer = (req: import("node:http").IncomingMessage) => {
   const value = req.headers.authorization;
   return typeof value === "string" && /^Bearer [0-9a-f]{64}$/.test(value) ? value.slice(7) : null;
 };
-function authorize(req: import("node:http").IncomingMessage) {
+function authorize(req: import("node:http").IncomingMessage, ownerOnly = false) {
   const token = bearer(req);
   if (!token) return null;
   if (timingSafeEqual(Buffer.from(token), Buffer.from(key))) return { owner: true, id: "owner" };
+  if (ownerOnly) return null;
   const device = deviceByHash.get(hash(token)) as {id:string; revoked_at:number|null} | undefined;
   return device && device.revoked_at === null ? { owner: false, id: device.id } : null;
 }
@@ -86,8 +87,15 @@ createServer(async (req,res) => {
     const pairing = req.url === "/api/device/pair";
     const invite = req.url === "/api/device/invite";
     const revoke = req.url === "/api/device/revoke";
+    const devices = req.url === "/api/device/list";
+    if (devices) {
+      if (!authorize(req,true) || req.method !== "GET") return fail(req.method === "GET" ? 401 : 405);
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({devices:deviceList.all()}));
+      return;
+    }
     if (invite || revoke) {
-      if (!authorize(req)) return fail(401);
+      if (!authorize(req,true)) return fail(401);
       if (req.method !== "POST") return fail(405);
       const parts = [];
       let bytes = 0;
