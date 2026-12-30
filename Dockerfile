@@ -24,4 +24,5 @@ USER daymark
 ENV PORT=4188
 ENV DAYMARK_DB=/data/daymark.sqlite
 EXPOSE 4188
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD node -e "fetch('http://127.0.0.1:4188/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 CMD ["node", "scripts/private.ts"]
