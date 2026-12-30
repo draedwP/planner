@@ -20,8 +20,10 @@ Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3
 
 ## Use it
 
-- **App:** open the address on each device, add it to the Home Screen or Dock, and sync with DAYMARK_KEY.
+- **App:** open the address, add it to the Home Screen or Dock, and sync with DAYMARK_KEY.
   Tasks saved at another address, such as localhost, stay there. Move them with a backup file.
+- **Other devices:** under Private sync choose **Create code on this device**, then enter the code on the new
+  device. It stays signed in without the key. **Manage paired devices** cuts off a lost one.
 - **Claude:** in Settings → Connectors add a custom connector with your address plus `/mcp`. Under Request
   headers set `Authorization` to `Bearer` followed by DAYMARK_CHAT_KEY. See [the chat guide](chat.md)
   for approval settings and privacy.
@@ -37,3 +39,4 @@ Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3
 - Download a backup now and then. See “Back up and restore” in the app footer.
 
 After building, `node scripts/cloud-test.mjs` tests this in Cloudflare’s local runtime without an account.
+It does not prove a live deployment. After deploying, check once that sync, pairing and the Claude connector work.

@@ -70,6 +70,36 @@ try {
   assert.equal((await send("/api/schedule", { method: "PUT", body: JSON.stringify(times) })).status, 409);
   console.log("Sync keeps the private server's rules");
 
+  const device = (action, body, token = key) => send("/api/device/" + action, { method: body === undefined ? "GET" : "POST", body: body && JSON.stringify(body), token });
+  for (const token of ["", chat, "0".repeat(64)]) {
+    assert.equal((await device("invite", {}, token)).status, 401);
+    assert.equal((await device("list", undefined, token)).status, 401);
+  }
+  const { code, expiresAt } = await (await device("invite", {})).json();
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
+  assert.ok(expiresAt > Date.now() + 9 * 60_000 && expiresAt <= Date.now() + 10 * 60_000);
+  for (const [body, status] of [[{ code: "AAAAAAAA" }, 401], [{ code: "a" }, 400], [{ code, label: "x".repeat(81) }, 400], [{}, 400]])
+    assert.equal((await device("pair", body, "")).status, status);
+  const pairs = await Promise.all([1, 2].map(() => device("pair", { code, label: "Synthetic phone" }, "")));
+  assert.deepEqual(pairs.map(r => r.status).sort(), [200, 401]); // One code never signs in two devices.
+  const phone = await pairs.find(r => r.status === 200).json();
+  assert.match(phone.token, /^[a-f0-9]{64}$/);
+  assert.equal((await send("/api/tasks", { token: phone.token })).status, 200);
+  for (const [action, body] of [["invite", {}], ["list"], ["revoke", { id: phone.id }]])
+    assert.equal((await device(action, body, phone.token)).status, 401, action);
+  assert.equal((await send("/mcp", { method: "POST", body: "{}", token: phone.token })).status, 401);
+  await stop();
+  await start("DAYMARK_KEY:" + key, "DAYMARK_CHAT_KEY:" + chat);
+  assert.equal((await send("/api/tasks", { token: phone.token })).status, 200);
+  const { devices } = await (await device("list")).json();
+  assert.deepEqual(devices.map(d => [d.id, d.label, d.revoked_at]), [[phone.id, "Synthetic phone", null]]);
+  assert.doesNotMatch(JSON.stringify(devices), new RegExp(phone.token));
+  assert.equal((await device("revoke", { id: "device:0" })).status, 400);
+  assert.equal((await device("revoke", { id: phone.id })).status, 204);
+  assert.equal((await device("revoke", { id: phone.id })).status, 404);
+  assert.equal((await send("/api/tasks", { token: phone.token })).status, 401);
+  console.log("Pairing codes work once, and a revoked device loses access");
+
   const preview = await tool("preview_change", { kind: "add", title: "Проверить бюджет", plannedAt: "2030-01-07 10:00", repeat: { every: "week", count: 4 } });
   assert.equal((await planner()).version, 2);
   assert.equal((await tool("confirm_change", { token: preview.token, summary: "Other" })).error, "The summary does not match the preview. Nothing was saved.");
