@@ -47,7 +47,7 @@ export function parseAssistantCommand(input: string, rows: readonly Entry[]): As
   const verb = /^(?:delete|remove|erase|complete|finish|done|mark .*done|progress|partial|i did|я сделал|отметь|заверш|удали|удалить)\\b/i;
   const query = clean(text.replace(verb, "").replace(/^(?:task|the|this)\\s+/i, "").replace(/\\s+(?:as done|as complete|completed|выполненной|готовой)$/i, ""));
   if (destructive || complete || progress) {
-    const found = findTask(rows, query);
+    let found = findTask(rows, query);\n    // A one-task inbox can safely infer the target from a progress note; multiple\n    // tasks still require explicit disambiguation.\n    if (progress && !("id" in found) && visible(rows).length === 1) found = visible(rows)[0]!;
     if (!("id" in found)) return found;
     if (progress) {
       const next = clean((text.match(/(?:next step|следующий шаг)\\s*:\\s*(.+)$/i)?.[1]) || "Write the next small step");
