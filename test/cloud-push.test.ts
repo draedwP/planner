@@ -1,0 +1,126 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import worker, { Planner } from "../cloud/worker.ts";
+import { encrypt } from "../cloud/webpush.ts";
+
+const key = "a".repeat(64), now = Date.parse("2027-01-04T10:00:00.000Z");
+const row = (id: string, changes = {}) => ({ id, title: "Synthetic " + id, nextStep: null, revision: 1,
+  plannedAt: null, dueAt: null, done: false, moves: 0, event: false, ...changes });
+
+// The Durable Object's storage, backed by node:sqlite.
+function planner() {
+  const db = new DatabaseSync(":memory:");
+  const exec = (query: string, ...values: (string | number)[]) => {
+    if (!values.length && query.includes(";")) { db.exec(query); return { toArray: () => [], rowsWritten: 0 }; }
+    const statement = db.prepare(query);
+    const rows = statement.all(...values) as Record<string, string | number>[];
+    return { toArray: () => rows, rowsWritten: Number((db.prepare("SELECT changes() AS n").get() as { n: number }).n) };
+  };
+  const object = new Planner({ storage: { sql: { exec } } }, { DAYMARK_KEY: key } as never);
+  const send = (path: string, method = "GET", body?: unknown) => object.fetch(new Request("https://daymark.example.test" + path,
+    { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + key } }));
+  return { object, send, tick: () => object.fetch(new Request("https://planner/alerts")) };
+}
+function browser(name: string) {
+  const own = createECDH("prime256v1"), auth = randomBytes(16);
+  const point = own.generateKeys();
+  return {
+    subscription: { endpoint: "https://web.push.apple.com/" + name, keys: { auth: auth.toString("base64url"), p256dh: point.toString("base64url") } },
+    read(body: Uint8Array) {
+      const data = Buffer.from(body), salt = data.subarray(0, 16), sender = data.subarray(21, 86);
+      const secret = Buffer.from(hkdfSync("sha256", own.computeSecret(sender), auth, Buffer.concat([Buffer.from("WebPush: info\0"), point, sender]), 32));
+      const part = (label: string, size: number) => Buffer.from(hkdfSync("sha256", secret, salt, "Content-Encoding: " + label + "\0", size));
+      const cipher = createDecipheriv("aes-128-gcm", part("aes128gcm", 16), part("nonce", 12));
+      cipher.setAuthTag(data.subarray(-16));
+      const plain = Buffer.concat([cipher.update(data.subarray(86, -16)), cipher.final()]);
+      assert.equal(plain.at(-1), 2);
+      return JSON.parse(plain.subarray(0, -1).toString());
+    },
+  };
+}
+function network(t: { mock: { method: Function; timers: { enable: Function } } }, status: () => number) {
+  const calls: { url: string; init: { headers: Record<string, string>; body: Uint8Array } }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: never) => {
+    calls.push({ url, init });
+    return new Response(null, { status: status() });
+  });
+  return calls;
+}
+
+test("encryption matches the example in RFC 8291", async () => {
+  const body = await encrypt({ endpoint: "", keys: { auth: "BTBZMqHH6r4Tts7J_aSIgg",
+    p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4" } },
+    "When I grow up, I want to be a watermelon",
+    { publicKey: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", privateKey: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw" },
+    Uint8Array.from(Buffer.from("DGv6ra1nlYgDCS1FRnbzlw", "base64url")));
+  assert.equal(Buffer.from(body).toString("base64url"),
+    "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN");
+});
+test("a due deadline alerts a closed device once, signed and without the title", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
+  const calls = network(t as never, () => 201), { send, tick } = planner(), phone = browser("phone");
+  const dueAt = new Date(now + 60 * 60_000).toISOString(), own = new Date(now + 10 * 60_000).toISOString();
+  assert.equal((await send("/api/push", "PUT", phone.subscription)).status, 409);
+  const { publicKey } = await (await send("/api/push")).json() as { publicKey: string };
+  assert.equal((await (await send("/api/push")).json() as { publicKey: string }).publicKey, publicKey);
+  assert.equal((await send("/api/push", "PUT", phone.subscription)).status, 204);
+  assert.equal((await send("/api/tasks", "PUT", { version: 0, rows: [row("a", { dueAt }), row("own", { dueAt: own, remindBefore: [10] }), row("done", { dueAt, done: true })] })).status, 200);
+  await tick();
+  assert.equal(calls.length, 0);
+  t.mock.timers.setTime(now);
+  await tick();
+  await tick();
+  assert.equal(calls.length, 2); // The usual hour before, and that task's own 10 minutes.
+  for (const { url, init } of calls) {
+    assert.equal(url, phone.subscription.endpoint);
+    assert.deepEqual(Object.keys(phone.read(init.body)), ["tag"]);
+    assert.ok(Number(init.headers.TTL) > 0 && Number(init.headers.TTL) <= 300);
+    const [, jwt, sent] = /^vapid t=(.+), k=(.+)$/.exec(init.headers.Authorization)!;
+    const [head, claims, signature] = jwt.split("."), point = Buffer.from(sent, "base64url");
+    assert.equal(sent, publicKey);
+    const { aud, sub, exp } = JSON.parse(Buffer.from(claims, "base64url").toString());
+    assert.deepEqual([aud, sub, exp], ["https://web.push.apple.com", "https://daymark.example.test", now / 1000 + 12 * 3600]);
+    assert.ok(verify("sha256", Buffer.from(head + "." + claims), { dsaEncoding: "ieee-p1363", key: createPublicKey({ format: "jwk",
+      key: { kty: "EC", crv: "P-256", x: point.subarray(1, 33).toString("base64url"), y: point.subarray(33).toString("base64url") } }) }, Buffer.from(signature, "base64url")));
+  }
+});
+test("a failed alert is retried, and a device that is gone is forgotten", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
+  let status = 500;
+  const calls = network(t as never, () => status), { send, tick } = planner();
+  await send("/api/push");
+  await send("/api/push", "PUT", browser("phone").subscription);
+  await send("/api/tasks", "PUT", { version: 0, rows: [row("a", { dueAt: new Date(now + 60 * 60_000).toISOString() })] });
+  t.mock.timers.setTime(now);
+  await tick();
+  t.mock.timers.setTime(now + 60_000);
+  status = 410;
+  await tick();
+  await tick();
+  assert.equal(calls.length, 2);
+});
+test("check-in alerts are opt-in and follow a changed time", async t => {
+  const start = Date.parse("2027-01-04T05:00:00.000Z"); // 07:00 in Tallinn.
+  t.mock.timers.enable({ apis: ["Date"], now: start });
+  const calls = network(t as never, () => 201), { send, tick } = planner(), on = browser("on");
+  await send("/api/push");
+  await send("/api/push", "PUT", { ...on.subscription, checkIns: true });
+  await send("/api/push", "PUT", browser("off").subscription);
+  await send("/api/tasks", "PUT", { version: 0, rows: [row("a", { plannedAt: new Date(now).toISOString() })] });
+  assert.equal((await send("/api/schedule", "PUT", { morning: "07:30", evening: "20:30", revision: 0 })).status, 200);
+  t.mock.timers.setTime(start + 30 * 60_000);
+  await tick();
+  assert.deepEqual(calls.map(c => c.url), [on.subscription.endpoint]);
+  assert.equal((await send("/api/push", "DELETE", on.subscription)).status, 204);
+});
+test("bad subscriptions and the internal schedule address are refused", async () => {
+  const { send } = planner(), { subscription } = browser("x");
+  await send("/api/push");
+  for (const endpoint of ["http://web.push.apple.com/x", "https://example.test/x", "https://web.push.apple.com.example.test/x", "nope"])
+    assert.equal((await send("/api/push", "PUT", { ...subscription, endpoint })).status, 400);
+  const env = { DAYMARK_KEY: key, PLANNER: { idFromName: () => { throw Error("Reached the planner"); } } } as never;
+  assert.equal((await worker.fetch(new Request("https://daymark.example.test/alerts", { headers: { Authorization: "Bearer " + key } }), env)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://daymark.example.test/api/push"), env)).status, 401);
+});

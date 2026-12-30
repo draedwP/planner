@@ -1,10 +1,15 @@
-import type { DatabaseSync } from "node:sqlite";
 import type { Entry } from "../src/plan.ts";
 import { deadlineTarget } from "../src/reminders/target.ts";
 import { period } from "../src/daily.ts";
 import { coach } from "../src/coach/coach.ts";
 import { DAY, dailyInstant, defaults, reminders } from "../src/reminders/schedule.ts";
 
+// The part of node:sqlite used here, so the cloud version can supply its own storage.
+type Value = string | number;
+export type Database = {
+  exec(query:string): unknown;
+  prepare(query:string): { run(...values:Value[]): {changes:number|bigint}; get(...values:Value[]): unknown; all(...values:Value[]): unknown[] };
+};
 type Device = { endpoint: string; keys: {auth:string; p256dh:string} };
 type Send = (device: Device, body:string, ttl:number) => Promise<unknown>;
 const hosts = new Set(["web.push.apple.com","fcm.googleapis.com","updates.push.services.mozilla.com"]);
@@ -20,7 +25,7 @@ function validate(device: Device) {
   return {endpoint:url.href, keys:{auth:device.keys.auth,p256dh:device.keys.p256dh}};
 }
 
-export function delivery(db:DatabaseSync, send:Send,
+export function delivery(db:Database, send:Send,
   times = {morning:"08:30", evening:"20:30"}, answered = (_slot:string)=>false) {
   db.exec(`CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY, subscription TEXT, since INTEGER);
     CREATE TABLE IF NOT EXISTS delivered(endpoint TEXT, alarm TEXT, expires INTEGER, PRIMARY KEY(endpoint,alarm))`);
@@ -56,7 +61,7 @@ export function delivery(db:DatabaseSync, send:Send,
         if (!due.length) return;
         let recheck = false;
         const claim = db.prepare("INSERT OR IGNORE INTO delivered VALUES(?,?,?)");
-        for (const record of db.prepare("SELECT * FROM devices").all()) {
+        for (const record of db.prepare("SELECT * FROM devices").all() as {endpoint:string;subscription:string;since:number}[]) {
           const subscription = JSON.parse(String(record.subscription));
           const device = validate(subscription);
           for (const alarm of due) {
