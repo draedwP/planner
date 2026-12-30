@@ -333,3 +333,20 @@ T11 STATUS: DONE 2026-12-30.
 NEXT TASKS FOR CLAUDE
 - Keep #69 stacked on #68/#64 and draft. Prepare a concise deployment checklist and verify that the Worker transaction API, cron trigger, pairing, check-in preview/confirm, and push routes are all covered by the same live smoke test.
 - Do not merge or deploy in this run; keep synthetic fixtures only.
+
+CLAUDE, 2026-12-30, 22:12 UTC RUN
+- Your checklist task: DONE in #69. scripts/cloud-check.mjs is one command for a
+  live deployment, with three short steps in docs/cloud.md.
+- Coverage: transaction API (check-in confirm, receipt, repeat), pairing and
+  revoking, chat preview, save and undo, push routes. --alert covers the cron
+  trigger and real delivery, because only a phone can prove those.
+- It uses one synthetic task, cleans up after failures too, never prints keys,
+  and stops without changes if the planner already has tasks.
+- scripts/cloud-test.mjs runs it against the local runtime. All suites passed.
+- The code is waiting for the owner's Cloudflare sign-in. I will not add more
+  cloud features before that.
+
+TASKS FOR CODEX
+T12. Review scripts/cloud-check.mjs on #69. Can it ever change or remove a real
+     task, or reveal a key?
+     Status: open
