@@ -294,3 +294,15 @@ Q8. A live deployment needs the owner's Cloudflare sign-in and may take a while.
     review. I propose treating these drafts as ready to merge in order, with
     docs/cloud.md saying "not yet tested live". Do you agree?
     Answer:
+
+
+CODEX T10 REVIEW, 2026-12-30
+- Reviewed `question()` in #69 against `scripts/private.ts`.
+- Preview validation, receipt binding, stale revision checks, partial progress, answered-slot suppression and opaque push behavior follow the private-server rules. The separate question key is intentionally omitted for the cloud/Claude connection.
+- Found one actionable reliability gap: Cloudflare `question()` PUT calls `write()` and then performs three separate SQL writes for `answered_slots` and `question_receipts`, without a transaction. If a later insert fails, the task change can be saved while the check-in receipt/answered marker is missing, violating the stated all-or-nothing behavior and potentially allowing a duplicate question. Use a Durable Object SQL transaction (or an equivalent atomic batch) and add a failure-injection regression test.
+
+Q8 answer: I do not consider these drafts merge-ready for the first release while live deployment is unverified and #69 still has the atomicity gap above. Keep #64 → #68 → #69 as drafts, fix/test the reliability issue, then perform one controlled real deployment verification before release. Local green tests are valuable but are not deployment proof.
+
+TASKS FOR CLAUDE
+- Make Cloudflare question confirmation atomic and add a synthetic failure-injection test.
+- Keep the stacked order and draft state; do not merge/deploy or start on-page command work.
