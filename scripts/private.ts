@@ -2,7 +2,7 @@ import { currentQuestion, schedule } from "./question.ts";
 import { delivery } from "./push.ts";
 import * as webpush from "web-push";
 import { createServer } from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
@@ -15,6 +15,10 @@ if (!key || !/^[a-f0-9]{64}$/.test(key)) throw Error("Set DAYMARK_KEY to 32 rand
 const questionKey = process.env.DAYMARK_QUESTION_KEY;
 if (questionKey && (questionKey === key || !/^[a-f0-9]{64}$/.test(questionKey)))
   throw Error("Use a separate 32-byte random question key in lowercase hex.");
+const dataKeyText = process.env.DAYMARK_DATA_KEY;
+if (dataKeyText && !/^[a-f0-9]{64}$/.test(dataKeyText))
+  throw Error("DAYMARK_DATA_KEY must be 32 random bytes in lowercase hex.");
+const dataKey = dataKeyText ? Buffer.from(dataKeyText,"hex") : null;
 const times = schedule(process.env.DAYMARK_MORNING, process.env.DAYMARK_EVENING);
 process.umask(0o077);
 const db = new DatabaseSync(process.env.DAYMARK_DB || "daymark.sqlite");
@@ -27,6 +31,25 @@ const initial = checkedTimes(readTimes.get());
 Object.assign(times,schedule(initial.morning,initial.evening));
 const read = db.prepare("SELECT version, rows FROM planner WHERE id=1");
 const write = db.prepare("UPDATE planner SET version=version+1,rows=? WHERE id=1 AND version=? RETURNING version,rows");
+function decryptRows(raw:string) {
+  if (!dataKey || !raw.startsWith("daymark1:")) return raw;
+  const [,ivHex,tagHex,cipherHex] = raw.split(":");
+  if (!ivHex || !tagHex || !cipherHex) throw Error("Invalid encrypted planner data");
+  const decipher = createDecipheriv("aes-256-gcm",dataKey,Buffer.from(ivHex,"hex"));
+  decipher.setAuthTag(Buffer.from(tagHex,"hex"));
+  return Buffer.concat([decipher.update(Buffer.from(cipherHex,"hex")),decipher.final()]).toString();
+}
+function encryptRows(plain:string) {
+  if (!dataKey) return plain;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm",dataKey,iv);
+  const encrypted = Buffer.concat([cipher.update(plain,"utf8"),cipher.final()]);
+  return ["daymark1",iv.toString("hex"),cipher.getAuthTag().toString("hex"),encrypted.toString("hex")].join(":");
+}
+function plannerSnapshot() {
+  const current = read.get() as {version:number; rows:string};
+  return {...current,rows:decryptRows(String(current.rows))};
+}
 db.exec("CREATE TABLE IF NOT EXISTS answered_slots (slot TEXT PRIMARY KEY)");
 const answered = db.prepare("SELECT 1 FROM answered_slots WHERE slot=?");
 const claim = db.prepare("INSERT OR IGNORE INTO answered_slots VALUES(?)");
@@ -69,7 +92,7 @@ const push = publicKey && privateKey && contact ? delivery(db, (device, body, TT
   webpush.sendNotification(device, body, {TTL, timeout:8000}),times,slot=>!!answered.get(slot)) : null;
 if (push) {
   webpush.setVapidDetails(contact!,publicKey!,privateKey!);
-  const snapshot = () => ({rows:checked(JSON.parse(String(read.get()!.rows))),now:Date.now()});
+  const snapshot = () => ({rows:checked(JSON.parse(String(plannerSnapshot().rows))),now:Date.now()});
   setInterval(() => {
     const {rows,now} = snapshot();
     void push.tick(rows,now,snapshot)
@@ -157,7 +180,7 @@ createServer(async (req,res) => {
           parts.push(chunk);
         }
       }
-      const current = read.get()!;
+      const current = plannerSnapshot();
       const rows = checked(JSON.parse(String(current.rows)));
       const body = Buffer.concat(parts).toString();
       if (status) {
@@ -189,8 +212,8 @@ createServer(async (req,res) => {
         if (Buffer.byteLength(encoded)>1999900) return fail(413);
         db.exec("BEGIN IMMEDIATE");
         try {
-          if (!claim.run(card.slot).changes || !write.get(encoded,current.version)) return fail(409);
-          const verified = read.get()!;
+          if (!claim.run(card.slot).changes || !write.get(encryptRows(encoded),current.version)) return fail(409);
+          const verified = plannerSnapshot();
           if (verified.rows !== encoded) return fail(409);
           const task = next.find(t=>t.id===change.id)!;
           recordReceipt.run(receipt,card.slot,task.id,task.revision);
@@ -265,21 +288,21 @@ createServer(async (req,res) => {
         parts.push(chunk);
       }
       const change = JSON.parse(Buffer.concat(parts).toString());
-      const current = read.get()!;
+      const current = plannerSnapshot();
       const rows = checked(JSON.parse(String(current.rows)));
       const task = rows.find(t => t.id === change.id);
       if (!task || task.revision !== change.expectedRevision || task.done) return fail(409);
       const next = answer(rows, change);
       const encoded = JSON.stringify(next);
       if (Buffer.byteLength(encoded) > 1999900) return fail(413);
-      if (!write.get(encoded, current.version)) return fail(409);
-      const verified = read.get()!;
+      if (!write.get(encryptRows(encoded), current.version)) return fail(409);
+      const verified = plannerSnapshot();
       if (verified.rows !== encoded) return fail(409);
       res.setHeader("Content-Type","application/json");
       res.end(JSON.stringify({version:verified.version, task:next.find(t=>t.id===change.id)}));
       return;
     }
-    if (req.method === "GET") result = read.get();
+    if (req.method === "GET") result = plannerSnapshot();
     else if (req.method === "PUT") {
       const buffers = [];
       let size = 0;
@@ -291,20 +314,20 @@ createServer(async (req,res) => {
       const {version,rows} = JSON.parse(Buffer.concat(buffers).toString());
       if (!Number.isSafeInteger(version)) return fail(400);
       const next = new Map(checked(rows).map(t=>[t.id,t]));
-      const current = read.get()!;
+      const current = plannerSnapshot();
       if (version !== current.version) return fail(409);
       for (const old of JSON.parse(String(current.rows))) {
         const row = next.get(old.id);
         if (!row || row.event !== old.event || row.revision < old.revision ||
             (row.revision === old.revision && JSON.stringify(old)!==JSON.stringify(row))) return fail(409);
       }
-      result = write.get(JSON.stringify(rows),version);
+      result = write.get(encryptRows(JSON.stringify(rows)),version);
     } else return fail(405);
     if (!result) return fail(409);
     res.setHeader("Content-Type","application/json");
     const day = dayKey(new Date().toISOString());
     const confirmed = [day+" Morning",day+" Evening"].filter(slot=>answered.get(slot));
-    res.end(JSON.stringify({version:result.version,rows:JSON.parse(String(result.rows)),
+    res.end(JSON.stringify({version:result.version,rows:JSON.parse(decryptRows(String(result.rows))),
       shared:readTimes.get(),confirmed:confirmed.length ? confirmed : undefined}));
   } catch { fail(400); }
 }).listen(Number(process.env.PORT || 4188),"127.0.0.1");
