@@ -28,18 +28,28 @@ function validate(device: Device) {
 export function delivery(db:Database, send:Send,
   times = {morning:"08:30", evening:"20:30"}, answered = (_slot:string)=>false) {
   db.exec(`CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY, subscription TEXT, since INTEGER);
-    CREATE TABLE IF NOT EXISTS delivered(endpoint TEXT, alarm TEXT, expires INTEGER, PRIMARY KEY(endpoint,alarm))`);
+    CREATE TABLE IF NOT EXISTS delivered(endpoint TEXT, alarm TEXT, expires INTEGER, PRIMARY KEY(endpoint,alarm));
+    CREATE TABLE IF NOT EXISTS subscribers(endpoint TEXT PRIMARY KEY, owner TEXT)`);
   const remove = db.prepare("DELETE FROM devices WHERE endpoint=?");
   const stillRegistered = db.prepare("SELECT 1 FROM devices WHERE endpoint=? AND subscription=? AND since=?");
+  function forget(endpoint:string) {
+    remove.run(endpoint);
+    db.prepare("DELETE FROM subscribers WHERE endpoint=?").run(endpoint);
+  }
   let running = false;
   return {
-    register(input:Device & {checkIns?:boolean}, now:number) {
+    register(input:Device & {checkIns?:boolean}, now:number, owner = "owner") {
       const device = validate(input);
       db.prepare("INSERT INTO devices VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET subscription=excluded.subscription")
         .run(device.endpoint,JSON.stringify({...device,checkIns:input.checkIns===true}),now);
+      db.prepare("INSERT OR REPLACE INTO subscribers VALUES(?,?)").run(device.endpoint,owner);
+    },
+    // Stops alerts for one revoked device, whichever browser subscriptions it made.
+    revoke(owner:string) {
+      for (const {endpoint} of db.prepare("SELECT endpoint FROM subscribers WHERE owner=?").all(owner) as {endpoint:string}[]) this.remove(endpoint);
     },
     remove(endpoint:string) {
-      remove.run(endpoint);
+      forget(endpoint);
       db.prepare("DELETE FROM delivered WHERE endpoint=?").run(endpoint);
     },
     async tick(rows:Entry[], now:number, refresh?:()=>{rows:Entry[];now:number}) {
@@ -91,7 +101,7 @@ export function delivery(db:Database, send:Send,
             } catch (error) {
               const code = (error as {statusCode?:number})?.statusCode;
               if (code===404 || code===410) {
-                if (stillRegistered.get(device.endpoint,record.subscription,record.since)) remove.run(device.endpoint);
+                if (stillRegistered.get(device.endpoint,record.subscription,record.since)) forget(device.endpoint);
                 break;
               }
               db.prepare("DELETE FROM delivered WHERE endpoint=? AND alarm=?").run(device.endpoint,alarm.key);

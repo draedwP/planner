@@ -102,6 +102,8 @@ const contact = process.env.DAYMARK_PUSH_CONTACT;
 const push = publicKey && privateKey && contact ? delivery(db, (device, body, TTL) =>
   webpush.sendNotification(device, body, {TTL, timeout:8000}),times,slot=>!!answered.get(slot)) : null;
 if (push) {
+  // Covers devices revoked while push was switched off.
+  for (const {id,revoked_at} of deviceList.all()) if (revoked_at !== null) push.revoke(String(id));
   webpush.setVapidDetails(contact!,publicKey!,privateKey!);
   const snapshot = () => ({rows:checked(JSON.parse(String(plannerSnapshot().rows))),now:Date.now()});
   setInterval(() => {
@@ -154,6 +156,7 @@ createServer(async (req,res) => {
         const id = (value as {id?:unknown})?.id;
         if (typeof id !== "string" || !/^device:[a-f0-9]{16}$/.test(id)) return fail(400);
         if (!revokeDevice.run(Date.now(), id).changes) return fail(404);
+        push?.revoke(id);
         return fail(204);
       }
       return;
@@ -290,7 +293,9 @@ createServer(async (req,res) => {
         parts.push(chunk);
       }
       const sub = JSON.parse(Buffer.concat(parts).toString());
-      if (req.method === "PUT") push.register(sub,Date.now());
+      const caller = authorize(req); // The device may have been revoked while sending.
+      if (!caller) return fail(401);
+      if (req.method === "PUT") push.register(sub,Date.now(),caller.id);
       else push.remove(sub.endpoint);
       return fail(204);
     }

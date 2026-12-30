@@ -3,13 +3,17 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import * as webpush from "web-push";
 
 const root = await mkdtemp(join(tmpdir(), "daymark-pairing-"));
 const key = randomBytes(32).toString("hex");
 const port = 4213;
+const vapid = webpush.generateVAPIDKeys();
 const server = spawn(process.execPath, ["scripts/private.ts"], {
   cwd: process.cwd(),
-  env: { ...process.env, DAYMARK_KEY:key, DAYMARK_DB:join(root,"daymark.sqlite"), PORT:String(port) },
+  env: { ...process.env, DAYMARK_KEY:key, DAYMARK_DB:join(root,"daymark.sqlite"), PORT:String(port),
+    DAYMARK_PUSH_PUBLIC:vapid.publicKey, DAYMARK_PUSH_PRIVATE:vapid.privateKey, DAYMARK_PUSH_CONTACT:"mailto:owner@example.invalid" },
   stdio: "ignore",
 });
 try {
@@ -30,8 +34,22 @@ try {
     throw Error("Owner device list did not include the paired device");
   const hidden = await fetch(url+"/api/device/list",{headers:{Authorization:"Bearer "+paired.token}});
   if (hidden.status !== 401) throw Error("A paired device could manage the device list");
+  // Revoking one device must stop its alerts and leave the others alone.
+  const second = await (await fetch(url+"/api/device/invite",{method:"POST",headers:{Authorization:"Bearer "+key}})).json();
+  const other = await (await fetch(url+"/api/device/pair",{method:"POST",body:JSON.stringify({code:second.code})})).json();
+  const subscribed = () => {
+    const db = new DatabaseSync(join(root,"daymark.sqlite"),{readOnly:true});
+    try { return db.prepare("SELECT endpoint FROM devices ORDER BY endpoint").all().map(row=>row.endpoint.split("/").at(-1)).join(); }
+    finally { db.close(); }
+  };
+  for (const [name,token] of [["lost",paired.token],["kept",other.token],["owner",key]]) {
+    const saved = await fetch(url+"/api/push",{method:"PUT",headers:{Authorization:"Bearer "+token},body:JSON.stringify({
+      endpoint:"https://web.push.apple.com/"+name,keys:{auth:"A".repeat(22),p256dh:vapid.publicKey}})});
+    if (saved.status !== 204) throw Error("Could not register alerts");
+  }
   const revoked = await fetch(url+"/api/device/revoke",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:paired.id})});
   if (revoked.status !== 204) throw Error("Device revocation failed");
+  if (subscribed() !== "kept,owner") throw Error("Wrong alert subscriptions after revocation: "+subscribed());
   const afterRevoke = await fetch(url+"/api/tasks",{headers:{Authorization:"Bearer "+paired.token}});
   if (afterRevoke.status !== 401) throw Error("Revoked device token still worked");
   const replay = await fetch(url+"/api/device/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:invite.code})});

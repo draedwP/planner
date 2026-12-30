@@ -132,11 +132,12 @@ export class Planner {
     return json('{"version":' + version + ',"rows":' + rows + ',"shared":' + JSON.stringify(this.times()) + "}");
   }
   // The owner key may do everything. A paired device may only sync.
-  async allowed(request: Request, pathname: string) {
-    if (await authorized(request, this.key)) return true;
+  async caller(request: Request, pathname: string) {
+    if (await authorized(request, this.key)) return "owner";
     const token = bearer(request);
-    return !!token && !pathname.startsWith("/api/device/") &&
-      this.sql.exec("SELECT 1 FROM device_tokens WHERE token_hash=? AND revoked_at IS NULL", hex(await digest(token))).toArray().length === 1;
+    if (!token || pathname.startsWith("/api/device/")) return;
+    const [device] = this.sql.exec("SELECT id FROM device_tokens WHERE token_hash=? AND revoked_at IS NULL", hex(await digest(token))).toArray();
+    return device && String(device.id);
   }
   // The same rules as scripts/private.ts. Codes and tokens are stored only as hashes.
   async device(action: string, body: string) {
@@ -152,7 +153,9 @@ export class Planner {
     const { id, code, label = "New device" } = JSON.parse(body);
     if (action === "revoke") {
       if (typeof id !== "string" || !/^device:[a-f0-9]{16}$/.test(id)) return status(400);
-      return status(this.sql.exec("UPDATE device_tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL RETURNING id", now, id).toArray().length ? 204 : 404);
+      if (!this.sql.exec("UPDATE device_tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL RETURNING id", now, id).toArray().length) return status(404);
+      this.push.revoke(id);
+      return status(204);
     }
     if (typeof code !== "string" || !/^[A-Z2-9]{8}$/.test(code) || typeof label !== "string" || label.length > 80) return status(400);
     const token = hex(random(32)), created = "device:" + hex(random(8));
@@ -168,7 +171,7 @@ export class Planner {
       return status(204);
     }
     const chat = pathname === "/mcp"; // The Worker has already checked the chat key.
-    if (!chat && pathname !== "/api/device/pair" && !await this.allowed(request, pathname)) return status(401);
+    if (!chat && pathname !== "/api/device/pair" && !await this.caller(request, pathname)) return status(401);
     if (!(chat ? ["POST"] : methods[pathname]).includes(request.method)) return status(405);
     if (pathname === "/api/device/list")
       return json(JSON.stringify({ devices: this.sql.exec("SELECT id,label,created_at,revoked_at FROM device_tokens ORDER BY created_at DESC").toArray() }));
@@ -193,9 +196,10 @@ export class Planner {
     try {
       if (pathname.startsWith("/api/device/")) return await this.device(pathname.slice(12), body);
       if (pathname === "/api/push") {
-        const device = JSON.parse(body);
+        const device = JSON.parse(body), caller = await this.caller(request, pathname);
+        if (!caller) return status(401); // Revoked while sending.
         if (request.method === "DELETE") this.push.remove(String(device.endpoint));
-        else if (this.pushKeys()) this.push.register(device, Date.now());
+        else if (this.pushKeys()) this.push.register(device, Date.now(), caller);
         else return status(409); // The browser must fetch the key first.
         return status(204);
       }

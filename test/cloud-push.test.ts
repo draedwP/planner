@@ -19,8 +19,8 @@ function planner() {
     return { toArray: () => rows, rowsWritten: Number((db.prepare("SELECT changes() AS n").get() as { n: number }).n) };
   };
   const object = new Planner({ storage: { sql: { exec } } }, { DAYMARK_KEY: key } as never);
-  const send = (path: string, method = "GET", body?: unknown) => object.fetch(new Request("https://daymark.example.test" + path,
-    { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + key } }));
+  const send = (path: string, method = "GET", body?: unknown, token = key) => object.fetch(new Request("https://daymark.example.test" + path,
+    { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + token } }));
   return { object, send, tick: () => object.fetch(new Request("https://planner/alerts")) };
 }
 function browser(name: string) {
@@ -114,6 +114,24 @@ test("check-in alerts are opt-in and follow a changed time", async t => {
   await tick();
   assert.deepEqual(calls.map(c => c.url), [on.subscription.endpoint]);
   assert.equal((await send("/api/push", "DELETE", on.subscription)).status, 204);
+});
+test("revoking one device stops only its alerts", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
+  const calls = network(t as never, () => 201), { send, tick } = planner();
+  const pair = async () => {
+    const { code } = await (await send("/api/device/invite", "POST", {})).json() as { code: string };
+    return await (await send("/api/device/pair", "POST", { code })).json() as { token: string; id: string };
+  };
+  const [lost, kept] = [await pair(), await pair()], names = ["lost", "kept", "owner"].map(browser);
+  await send("/api/push");
+  for (const [i, token] of [lost.token, kept.token, key].entries())
+    assert.equal((await send("/api/push", "PUT", names[i].subscription, token)).status, 204);
+  await send("/api/tasks", "PUT", { version: 0, rows: [row("a", { dueAt: new Date(now + 60 * 60_000).toISOString() })] });
+  assert.equal((await send("/api/device/revoke", "POST", { id: lost.id })).status, 204);
+  assert.equal((await send("/api/push", "PUT", names[0].subscription, lost.token)).status, 401);
+  t.mock.timers.setTime(now);
+  await tick();
+  assert.deepEqual(calls.map(c => c.url).sort(), [names[1], names[2]].map(b => b.subscription.endpoint).sort());
 });
 test("bad subscriptions and the internal schedule address are refused", async () => {
   const { send } = planner(), { subscription } = browser("x");

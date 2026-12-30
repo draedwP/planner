@@ -11,7 +11,8 @@ Tokens can be revoked at the server. The master `DAYMARK_KEY` remains the
 owner bootstrap credential and should stay in a password manager; do not paste
 it into ChatGPT, source code or a URL.
 
-Only the owner bootstrap credential can list or revoke paired devices. Creating a
+Only the owner bootstrap credential can list or revoke paired devices. Revoking one also
+stops the closed-app alerts it turned on. Other devices keep theirs. Creating a
 code needs it too. A paired device can only sync planner data.
 
 This feature requires the private Node server (or an owner-only HTTPS reverse
