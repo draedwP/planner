@@ -1,5 +1,9 @@
 import { createChat, type Change } from "../src/chat.ts";
 import { checked, checkedTimes } from "../src/sync.ts";
+import { timingSafeEqual } from "node:crypto";
+import { dayKey } from "../src/calendar.ts";
+import { answer } from "../src/daily.ts";
+import { currentQuestion } from "../scripts/question.ts";
 import { delivery, type Database } from "../scripts/push.ts";
 import { createKeys, sendPush } from "./webpush.ts";
 
@@ -20,6 +24,7 @@ const json = (body: string) => new Response(body, { headers: { ...headers, "Cont
 const methods: Record<string, readonly string[]> = {
   "/api/tasks": ["GET", "PUT"], "/api/schedule": ["PUT"], "/api/device/list": ["GET"],
   "/api/push": ["GET", "PUT", "DELETE"],
+  "/api/question": ["POST", "PUT"], "/api/question/current": ["GET"], "/api/question/status": ["POST"],
   "/api/device/invite": ["POST"], "/api/device/revoke": ["POST"], "/api/device/pair": ["POST"],
 };
 const strong = (key?: string) => !!key && /^[a-f0-9]{64}$/.test(key);
@@ -70,6 +75,8 @@ export class Planner {
       INSERT OR IGNORE INTO schedule VALUES(1,'08:30','20:30',0);
       CREATE TABLE IF NOT EXISTS device_tokens(id TEXT PRIMARY KEY, token_hash TEXT UNIQUE, label TEXT, created_at INTEGER, revoked_at INTEGER);
       CREATE TABLE IF NOT EXISTS pairing_codes(code_hash TEXT PRIMARY KEY, expires_at INTEGER);
+      CREATE TABLE IF NOT EXISTS answered_slots(slot TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS question_receipts(receipt TEXT PRIMARY KEY, slot TEXT UNIQUE, task_id TEXT, revision INTEGER);
       CREATE TABLE IF NOT EXISTS push_keys(id INTEGER PRIMARY KEY, public TEXT, private TEXT, contact TEXT);
       CREATE TABLE IF NOT EXISTS changes(token TEXT PRIMARY KEY, expires INTEGER, change TEXT);`);
     const { morning, evening } = this.times();
@@ -89,7 +96,7 @@ export class Planner {
     this.push = delivery(database, async (device, body, ttl) => {
       const keys = this.pushKeys()!;
       await sendPush(device, body, ttl, keys.contact, keys);
-    }, this.current);
+    }, this.current, slot => this.answered(slot));
     this.answer = createChat({
       load: async () => {
         const { version, rows } = this.read();
@@ -127,9 +134,43 @@ export class Planner {
     const { rows, now: time } = now();
     await this.push.tick(rows, time, now);
   }
+  answered(slot: string) {
+    return this.sql.exec("SELECT 1 FROM answered_slots WHERE slot=?", slot).toArray().length === 1;
+  }
+  // The same rules as scripts/private.ts. Nothing here waits, so a confirmation is saved completely or not at all.
+  question(pathname: string, method: string, body: string) {
+    const { version, rows: saved } = this.read();
+    const rows = checked(JSON.parse(saved));
+    if (pathname === "/api/question/status") {
+      if (!/^[a-f0-9]{64}$/.test(body)) return status(400);
+      const [found] = this.sql.exec("SELECT slot,task_id,revision FROM question_receipts WHERE receipt=?", body).toArray();
+      if (!found) return status(404);
+      const task = rows.find(row => row.id === found.task_id);
+      return task?.revision === found.revision ? json(JSON.stringify({ slot: found.slot, task })) : status(409);
+    }
+    const card = currentQuestion(rows, new Date(), this.key, this.current);
+    if (!card || this.answered(card.slot)) return status(method === "GET" ? 204 : 409);
+    if (method === "GET") return json(JSON.stringify({ slot: card.slot, task: card.task, token: card.token }));
+    if (method === "POST") {
+      const change = card.preview(body);
+      return json(JSON.stringify({ change, receipt: card.receipt(change), task: card.task, slot: card.slot }));
+    }
+    const { change, receipt } = JSON.parse(body), bytes = new TextEncoder();
+    if (typeof receipt !== "string" || !/^[a-f0-9]{64}$/.test(receipt) ||
+        !timingSafeEqual(bytes.encode(receipt), bytes.encode(card.receipt(change)))) return status(409);
+    const next = answer(rows, change), task = next.find(row => row.id === change.id)!;
+    if (!this.write(version, JSON.stringify(next))) return status(409);
+    this.sql.exec("INSERT INTO answered_slots VALUES(?)", card.slot);
+    this.sql.exec("INSERT INTO question_receipts VALUES(?,?,?,?)", receipt, card.slot, task.id, task.revision);
+    this.sql.exec("DELETE FROM question_receipts WHERE rowid NOT IN (SELECT rowid FROM question_receipts ORDER BY rowid DESC LIMIT 2)");
+    return json(JSON.stringify({ version: version + 1, task }));
+  }
   planner() {
     const { version, rows } = this.read();
-    return json('{"version":' + version + ',"rows":' + rows + ',"shared":' + JSON.stringify(this.times()) + "}");
+    const day = dayKey(new Date().toISOString());
+    const confirmed = [day + " Morning", day + " Evening"].filter(slot => this.answered(slot));
+    return json('{"version":' + version + ',"rows":' + rows + ',"shared":' + JSON.stringify(this.times()) +
+      (confirmed.length ? ',"confirmed":' + JSON.stringify(confirmed) : "") + "}");
   }
   // The owner key may do everything. A paired device may only sync.
   async caller(request: Request, pathname: string) {
@@ -183,8 +224,9 @@ export class Planner {
       }
       return json(JSON.stringify({ publicKey: this.pushKeys()!.publicKey, times: this.current }));
     }
+    if (pathname === "/api/question/current") return this.question(pathname, "GET", "");
     if (request.method === "GET") return this.planner();
-    const max = pathname === "/api/tasks" ? limit + 100 : chat ? 65_536 : pathname === "/api/push" ? 8192 : 512;
+    const max = pathname === "/api/tasks" ? limit + 100 : chat ? 65_536 : pathname === "/api/push" || pathname.startsWith("/api/question") ? 8192 : 512;
     if (Number(request.headers.get("Content-Length")) > max) return status(413);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > max) return status(413);
@@ -195,6 +237,7 @@ export class Planner {
     }
     try {
       if (pathname.startsWith("/api/device/")) return await this.device(pathname.slice(12), body);
+      if (pathname.startsWith("/api/question")) return this.question(pathname, request.method, body);
       if (pathname === "/api/push") {
         const device = JSON.parse(body), caller = await this.caller(request, pathname);
         if (!caller) return status(401); // Revoked while sending.

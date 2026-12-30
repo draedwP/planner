@@ -47,7 +47,7 @@ try {
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/, path);
   }
   for (const [path, token, status] of [["/api/tasks", "", 401], ["/api/tasks", chat, 401], ["/mcp", key, 401], ["/mcp", "", 401],
-    ["/api/question/current", key, 404], ["/api/push", chat, 401], ["/alerts", key, 404], ["/wrangler.jsonc", "", 404]])
+    ["/api/question/current", key, 204], ["/api/question/current", chat, 401], ["/api/question", key, 405], ["/api/push", chat, 401], ["/alerts", key, 404], ["/wrangler.jsonc", "", 404]])
     assert.equal((await send(path, { token })).status, status, path);
   console.log("App files are public, planner data and chat need their own keys");
 

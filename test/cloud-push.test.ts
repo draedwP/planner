@@ -1,28 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
-import worker, { Planner } from "../cloud/worker.ts";
+import worker from "../cloud/worker.ts";
+import { key, planner, row } from "./cloud-planner.ts";
 import { encrypt } from "../cloud/webpush.ts";
 
-const key = "a".repeat(64), now = Date.parse("2027-01-04T10:00:00.000Z");
-const row = (id: string, changes = {}) => ({ id, title: "Synthetic " + id, nextStep: null, revision: 1,
-  plannedAt: null, dueAt: null, done: false, moves: 0, event: false, ...changes });
+const now = Date.parse("2027-01-04T10:00:00.000Z");
 
-// The Durable Object's storage, backed by node:sqlite.
-function planner() {
-  const db = new DatabaseSync(":memory:");
-  const exec = (query: string, ...values: (string | number)[]) => {
-    if (!values.length && query.includes(";")) { db.exec(query); return { toArray: () => [], rowsWritten: 0 }; }
-    const statement = db.prepare(query);
-    const rows = statement.all(...values) as Record<string, string | number>[];
-    return { toArray: () => rows, rowsWritten: Number((db.prepare("SELECT changes() AS n").get() as { n: number }).n) };
-  };
-  const object = new Planner({ storage: { sql: { exec } } }, { DAYMARK_KEY: key } as never);
-  const send = (path: string, method = "GET", body?: unknown, token = key) => object.fetch(new Request("https://daymark.example.test" + path,
-    { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + token } }));
-  return { object, send, tick: () => object.fetch(new Request("https://planner/alerts")) };
-}
 function browser(name: string) {
   const own = createECDH("prime256v1"), auth = randomBytes(16);
   const point = own.generateKeys();

@@ -1,0 +1,21 @@
+import { DatabaseSync } from "node:sqlite";
+import { Planner } from "../cloud/worker.ts";
+
+export const key = "a".repeat(64);
+export const row = (id: string, changes = {}) => ({ id, title: "Synthetic " + id, nextStep: null, revision: 1,
+  plannedAt: null, dueAt: null, done: false, moves: 0, event: false, ...changes });
+
+// The Durable Object's storage, backed by node:sqlite.
+export function planner() {
+  const db = new DatabaseSync(":memory:");
+  const exec = (query: string, ...values: (string | number)[]) => {
+    if (!values.length && query.includes(";")) { db.exec(query); return { toArray: () => [], rowsWritten: 0 }; }
+    const statement = db.prepare(query);
+    const rows = statement.all(...values) as Record<string, string | number>[];
+    return { toArray: () => rows, rowsWritten: Number((db.prepare("SELECT changes() AS n").get() as { n: number }).n) };
+  };
+  const object = new Planner({ storage: { sql: { exec } } }, { DAYMARK_KEY: key } as never);
+  const send = (path: string, method = "GET", body?: unknown, token = key) => object.fetch(new Request("https://daymark.example.test" + path,
+    { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + token } }));
+  return { object, send, tick: () => object.fetch(new Request("https://planner/alerts")) };
+}

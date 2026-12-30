@@ -37,8 +37,9 @@ Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3
 - Alerts while Daymark is closed need no extra keys. On each device open Private sync → **Deadline alerts while
   closed**, choose **Check push setup** and then enable them. On iPhone, add Daymark to the Home Screen first.
   They arrive within about a minute, contain no task text and cover synced deadlines. You can add daily check-ins.
-- Server check-in questions are not available here yet. A daily check-in alert can therefore arrive even if
-  you already answered on another device. Copy and paste check-ins work.
+- **Use ChatGPT across devices** works here: load the question on one device, paste the reply on any synced one,
+  and confirm the shown change. Once confirmed, that check-in is closed on all devices and sends no alert.
+  The separate question key for schedulers is only in the private Node server.
 - Download a backup now and then. See “Back up and restore” in the app footer.
 
 After building, `node scripts/cloud-test.mjs` tests this in Cloudflare’s local runtime without an account.
