@@ -18,6 +18,8 @@ Choose **Check in with ChatGPT**, copy the question and open ChatGPT. The link s
 
 ChatGPT scheduling is separate. See [optional deadline push](docs/reminders.md) for closed-app alerts.
 
+To add and change tasks from a Claude conversation, follow [the chat guide](docs/chat.md). It is off unless you start it.
+
 ## How to collaborate
 
 One developer makes a small pull request. The other reviews it against [the product brief](docs/brief.md), adds a regression test for any confirmed defect and proposes a fix. Swap roles for the next change. See [the working agreement](AGENTS.md). Use fictitious data in the repository and keep the live planner private.
