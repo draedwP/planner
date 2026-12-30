@@ -66,7 +66,7 @@ export function parseAssistantCommand(input: string, rows: readonly Entry[]): As
 export function applyAssistantAction(rows: readonly Entry[], preview: AssistantPreview, confirmed: boolean): readonly Entry[] {
   if (!confirmed || !preview.requiresConfirmation) throw Error("Confirm the preview before changing tasks.");
   if (preview.action.kind === "add") {
-    const task: Entry = { id: crypto.randomUUID(), title: preview.action.task.title, nextStep: preview.action.task.nextStep, revision: 0, plannedAt: null, dueAt: null, done: false, moves: 0, event: false, ...preview.action.task.estimateMinutes === undefined ? {} : { estimateMinutes: preview.action.task.estimateMinutes } };
+    const task: Entry = { id: crypto.randomUUID(), title: preview.action.task.title, nextStep: preview.action.task.nextStep, revision: 0, plannedAt: null, dueAt: null, done: false, moves: 0, event: false, ...(preview.action.task.estimateMinutes === undefined ? {} : { estimateMinutes: preview.action.task.estimateMinutes }) };
     return [...rows, task];
   }
   const target = rows.find(row => row.id === ("id" in preview.action ? preview.action.id : ""));
