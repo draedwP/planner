@@ -28,8 +28,8 @@ Keep **confirm_change** and **undo_change** on “ask every time” in the chat 
 window shows the exact summary. Daymark cannot tell whether you or the model pressed on.
 
 Tasks come from the private server. Sync each device to upload its edits and to see changes made in
-the chat. An open app with auto-sync picks them up within 30 seconds. Undo works for 24 hours
-until the connector restarts.
+the chat. An open app with auto-sync picks them up within 30 seconds. Undo works for 24 hours.
+On your own computer it also ends when the connector restarts.
 
 ## Claude Desktop on a Mac
 
@@ -53,7 +53,8 @@ Where device pairing is available, use a paired device token so you can revoke i
 
 ## Claude on the web and on a phone
 
-Claude connects from its own servers, so this needs a public HTTPS address. Run
+Claude connects from its own servers, so this needs a public HTTPS address. The simplest way is the
+[free cloud setup](cloud.md), which needs no computer of yours. To use your own server instead, run
 `node scripts/mcp.ts --http` with DAYMARK_URL, DAYMARK_KEY and a separate DAYMARK_CHAT_KEY
 (`openssl rand -hex 32`). It listens on 127.0.0.1:4189 and answers only `/mcp`. Point an HTTPS
 proxy or tunnel at that port only. Never expose the planner server on 4188.

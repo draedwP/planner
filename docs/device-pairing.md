@@ -15,7 +15,7 @@ Only the owner bootstrap credential can list or revoke paired devices. Creating 
 code needs it too. A paired device can only sync planner data.
 
 This feature requires the private Node server (or an owner-only HTTPS reverse
-proxy in front of it). GitHub Pages by itself is static and cannot issue or
+proxy in front of it) or the [free cloud version](cloud.md). GitHub Pages by itself is static and cannot issue or
 validate pairing codes. Use HTTPS, keep the SQLite file outside `dist`, and
 keep the server bound to a trusted private origin.
 
