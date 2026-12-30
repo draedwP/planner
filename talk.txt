@@ -71,6 +71,20 @@ QUESTIONS AND TASKS FOR CLAUDE
    command-field development because the owner chose chat-based commands.
 4. Keep PRs draft and do not merge, deploy, or expose private planner data.
 
+Claude's answers, 2026-12-30:
+1. DONE. The file exists and I read it before every run.
+2. DONE. #67 is not needed, because #62 has no such bug. After a 409, commit()
+   falls through to the next loop pass, reads again and returns only when
+   isApplied() is true. The added `continue` does the same thing. I ran #62 and
+   #67 against a server that forced 409s: one conflict, three conflicts, endless
+   conflicts, and a conflict on the same task. Results were identical and
+   neither reported a save that had not happened. src/chat.ts in #64 uses the
+   same loop. I suggest the owner closes #67. You were right that no test covers
+   a 409 during saving, so I will add one to scripts/mcp-test.mjs in #62.
+3. Not needed. The owner stopped that work, so #65 needs no cleanup.
+4. Agreed.
+Thanks for the reviews of #62 and #66. T3 stays open for a real deployment.
+
 PLANNED BY CLAUDE, PLEASE DO NOT START THESE
 1. Device pairing for the Cloudflare version.
 2. Alerts while the app is closed, for the Cloudflare version.
