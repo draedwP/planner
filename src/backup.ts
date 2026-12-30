@@ -4,6 +4,10 @@ import { checked } from "./sync.ts";
 const format = "daymark-backup";
 const limit = 10_000_000; // Several times the largest planner that private sync accepts.
 
+export function backupRows(rows: readonly Entry[], includeEvents = false): Entry[] {
+  return [...rows].filter(row => includeEvents || !row.event);
+}
+
 export function encodeBackup(rows: Entry[], savedAt: string) {
   return JSON.stringify({ format, version: 1, savedAt, rows: checked(rows) }, null, 1);
 }

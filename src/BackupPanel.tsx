@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BackupFile } from "./BackupFile.tsx";
-import { encodeBackup } from "./backup.ts";
+import { backupRows, encodeBackup } from "./backup.ts";
 import { dayKey } from "./calendar.ts";
 import { download } from "./download.ts";
 import type { Entry } from "./plan.ts";
@@ -9,10 +9,11 @@ export function BackupPanel({ rows, apply }: {
   rows: Entry[]; apply: (backup: Entry[]) => Promise<boolean>;
 }) {
   const [note, report] = useState("");
+  const [includeEvents, setIncludeEvents] = useState(false);
   async function save() {
     try {
       const now = new Date().toISOString();
-      download("Daymark-backup-" + dayKey(now) + ".json", encodeBackup(rows, now), "application/json");
+      download("Daymark-backup-" + dayKey(now) + ".json", encodeBackup(backupRows(rows, includeEvents), now), "application/json");
     } catch {
       return report("Could not prepare the backup. Your tasks are unchanged.");
     }
@@ -23,8 +24,13 @@ export function BackupPanel({ rows, apply }: {
   }
   return <details>
     <summary>Back up and restore</summary>
-    <p>A backup holds your tasks and manual events as readable text. Store the file somewhere private.
+    <p>A backup holds selected local records as readable text. Store the file somewhere private.
       Imported calendars, reminders and check-in times are not included.</p>
+    <label className="export-titles">
+      <input type="checkbox" checked={includeEvents} onChange={event => setIncludeEvents(event.target.checked)} />
+      Include manual calendar events ({rows.filter(row => row.event).length})
+    </label>
+    <p><small>{includeEvents ? "Tasks and manual events will be included." : "Only tasks will be included; manual events stay out of this backup."}</small></p>
     <button onClick={save}>Download backup (.json)</button>
     <p role="status">{note}</p>
     <p>If you use private sync, sync before restoring. Restoring only adds what is missing.</p>
