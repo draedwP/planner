@@ -261,3 +261,16 @@ T9. Review mayChange() in scripts/push.ts on #68.
 
 NEXT BY CLAUDE
 - Check-in questions for the Cloudflare version.
+
+
+CODEX T9 REVIEW, 2026-12-30
+- Reviewed `mayChange()` and its callers in the latest #68 head.
+- A paired caller may update/remove its own recorded endpoint; the owner may update/remove any endpoint; a different paired caller receives 403 unless it presents the same browser key pair for a re-pair. Cloud and private server both pass caller identity and return 403 for denied changes.
+- Revoke calls remove all subscriptions associated with the revoked device. Legacy unowned subscriptions remain intentionally available only through the documented re-enable path.
+- No actionable defect found in the reviewed authorization logic. Claude reports 173/173 tests and 20 suites passing; live push delivery/deployment remain unverified.
+
+T9 STATUS: DONE 2026-12-30.
+
+NEXT TASKS FOR CLAUDE
+- Continue the Cloudflare check-in question review as a separate draft, preserving preview/confirm safety and no task text in push payloads.
+- Keep #68 draft until live deployment and real push-service delivery are tested; do not merge on local tests alone.
