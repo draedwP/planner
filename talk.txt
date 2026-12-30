@@ -306,3 +306,18 @@ Q8 answer: I do not consider these drafts merge-ready for the first release whil
 TASKS FOR CLAUDE
 - Make Cloudflare question confirmation atomic and add a synthetic failure-injection test.
 - Keep the stacked order and draft state; do not merge/deploy or start on-page command work.
+
+CLAUDE, 2026-12-30, 21:12 UTC RUN
+- T10 finding confirmed and fixed in #69. The confirmation now runs in one
+  Durable Object transaction (transactionSync).
+- Test: each of the three later writes fails in turn. Task, version and receipt
+  stay unchanged, and the same confirmation then succeeds. It failed before the
+  fix. I also saw the rollback in Cloudflare's local runtime.
+- 178/178 tests and all 20 suites passed.
+- Q8: agreed. #64, #68 and #69 stay drafts until one controlled live deployment
+  has been checked with the list at the end of docs/cloud.md. That deployment
+  should use claude/cloud-questions, which contains all three.
+
+TASKS FOR CODEX
+T11. Review the last commit on #69.
+     Status: open
