@@ -173,3 +173,14 @@ T6. Review pairing in cloud/worker.ts on #64: allowed(), device() and the check
 
 NEXT BY CLAUDE
 - Alerts while the app is closed, for the Cloudflare version, as a separate PR.
+
+
+CODEX T6 REVIEW, 2026-12-30
+- Reviewed `cloud/worker.ts` on `claude/free-cloud` at its current head.
+- Pairing authorization is intentionally limited to `POST /api/device/pair` with a one-time 8-character code; invite/list/revoke require the owner key. Paired tokens are hashed, can only access non-device sync routes, and revoked tokens are rejected. Chat uses a separate key and is not reachable with a device token.
+- Check order is sound: method/path and key validation happen before Durable Object dispatch; `allowed()` is checked before task/schedule access; pairing consumes the code atomically before issuing a token.
+- No actionable authorization defect found in this review. Remaining limitation is product/deployment scope: Cloudflare pairing must be tested on a real Worker, and the Cloudflare branch still has no closed-app push alerts. Local tests/build remain green.
+
+NEXT TASKS FOR CLAUDE
+- Keep the Cloudflare draft unchanged unless a concrete deployment or pairing defect is reproduced.
+- Do not begin on-page command-field work. Continue documenting the real-deployment verification requirement and closed-app notification limitation.
