@@ -2,7 +2,7 @@ import { currentQuestion, schedule } from "./question.ts";
 import { delivery } from "./push.ts";
 import * as webpush from "web-push";
 import { createServer } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
@@ -35,10 +35,32 @@ db.exec("CREATE TABLE IF NOT EXISTS question_receipts (receipt TEXT PRIMARY KEY,
 const recordReceipt = db.prepare("INSERT INTO question_receipts VALUES(?,?,?,?)");
 const findReceipt = db.prepare("SELECT slot,task_id,revision FROM question_receipts WHERE receipt=?");
 const trimReceipts = db.prepare("DELETE FROM question_receipts WHERE rowid NOT IN (SELECT rowid FROM question_receipts ORDER BY rowid DESC LIMIT 2)");
+// Device tokens are revocable and only their hashes are stored. Pairing codes are short-lived
+// and single-use; they are never written to the database in plaintext.
+db.exec("CREATE TABLE IF NOT EXISTS device_tokens (id TEXT PRIMARY KEY, token_hash TEXT UNIQUE, label TEXT, created_at INTEGER, revoked_at INTEGER)");
+db.exec("CREATE TABLE IF NOT EXISTS pairing_codes (code_hash TEXT PRIMARY KEY, expires_at INTEGER, used_at INTEGER)");
+const deviceByHash = db.prepare("SELECT id,revoked_at FROM device_tokens WHERE token_hash=?");
+const deviceList = db.prepare("SELECT id,label,created_at,revoked_at FROM device_tokens ORDER BY created_at DESC");
+const addDevice = db.prepare("INSERT INTO device_tokens(id,token_hash,label,created_at,revoked_at) VALUES(?,?,?,?,NULL)");
+const revokeDevice = db.prepare("UPDATE device_tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL");
+const addPairing = db.prepare("INSERT INTO pairing_codes(code_hash,expires_at,used_at) VALUES(?,?,NULL)");
+const findPairing = db.prepare("SELECT expires_at,used_at FROM pairing_codes WHERE code_hash=?");
+const consumePairing = db.prepare("UPDATE pairing_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL AND expires_at>?");
+const hash = (value:string) => createHash("sha256").update(value).digest("hex");
+const bearer = (req: import("node:http").IncomingMessage) => {
+  const value = req.headers.authorization;
+  return typeof value === "string" && /^Bearer [0-9a-f]{64}$/.test(value) ? value.slice(7) : null;
+};
+function authorize(req: import("node:http").IncomingMessage) {
+  const token = bearer(req);
+  if (!token) return null;
+  if (timingSafeEqual(Buffer.from(token), Buffer.from(key))) return { owner: true, id: "owner" };
+  const device = deviceByHash.get(hash(token)) as {id:string; revoked_at:number|null} | undefined;
+  return device && device.revoked_at === null ? { owner: false, id: device.id } : null;
+}
 const files = new Set(readdirSync("dist", {recursive:true, encoding:"utf8"}));
 const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css",
   ".svg":"image/svg+xml", ".png":"image/png", ".webmanifest":"application/manifest+json"};
-const expected = Buffer.from("Bearer " + key);
 const publicKey = process.env.DAYMARK_PUSH_PUBLIC;
 const privateKey = process.env.DAYMARK_PUSH_PRIVATE;
 const contact = process.env.DAYMARK_PUSH_CONTACT;
@@ -61,13 +83,60 @@ createServer(async (req,res) => {
   res.setHeader("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   res.setHeader("Referrer-Policy","no-referrer");
   try {
+    const pairing = req.url === "/api/device/pair";
+    const invite = req.url === "/api/device/invite";
+    const revoke = req.url === "/api/device/revoke";
+    if (invite || revoke) {
+      if (!authorize(req)) return fail(401);
+      if (req.method !== "POST") return fail(405);
+      const parts = [];
+      let bytes = 0;
+      for await (const chunk of req) { bytes += chunk.length; if (bytes > 2048) return fail(413); parts.push(chunk); }
+      const body = Buffer.concat(parts).toString();
+      if (invite) {
+        const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Avoid 0/O/1/I so a code is easy to read aloud.
+        const code = Array.from(randomBytes(8), byte => alphabet[byte % alphabet.length]).join("");
+        const expiresAt = Date.now() + 10 * 60_000;
+        addPairing.run(hash(code), expiresAt);
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ code, expiresAt }));
+      } else {
+        let value: unknown;
+        try { value = JSON.parse(body); } catch { return fail(400); }
+        const id = (value as {id?:unknown})?.id;
+        if (typeof id !== "string" || !/^device:[a-f0-9]{16}$/.test(id)) return fail(400);
+        if (!revokeDevice.run(Date.now(), id).changes) return fail(404);
+        return fail(204);
+      }
+      return;
+    }
+    if (pairing) {
+      if (req.method !== "POST") return fail(405);
+      const parts = [];
+      let bytes = 0;
+      for await (const chunk of req) { bytes += chunk.length; if (bytes > 2048) return fail(413); parts.push(chunk); }
+      let value: unknown;
+      try { value = JSON.parse(Buffer.concat(parts).toString()); } catch { return fail(400); }
+      const code = (value as {code?:unknown})?.code;
+      const label = (value as {label?:unknown})?.label;
+      if (typeof code !== "string" || !/^[A-Z2-9]{8}$/.test(code) ||
+          (label !== undefined && (typeof label !== "string" || label.length > 80))) return fail(400);
+      const now = Date.now();
+      const row = findPairing.get(hash(code)) as {expires_at:number; used_at:number|null} | undefined;
+      if (!row || row.used_at !== null || row.expires_at <= now || !consumePairing.run(now,hash(code),now).changes)
+        return fail(401);
+      const token = randomBytes(32).toString("hex");
+      const id = "device:" + randomBytes(8).toString("hex");
+      addDevice.run(id,hash(token),typeof label === "string" ? label : "New device",now);
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ token, id, createdAt: now }));
+      return;
+    }
     const status = req.url === "/api/question/status";
     const ownerCard = req.url === "/api/question/current";
     if (questionKey && (req.url === "/api/question" || status || ownerCard)) {
       const reading = req.url === "/api/question" && req.method === "GET";
-      const required = reading ? Buffer.from("Bearer " + questionKey) : expected;
-      const supplied = Buffer.from(req.headers.authorization || "");
-      if (supplied.length !== required.length || !timingSafeEqual(supplied,required)) return fail(401);
+      if (reading ? req.headers.authorization !== "Bearer " + questionKey : !authorize(req)) return fail(401);
       if (ownerCard && req.method !== "GET") return fail(405);
       if (status && req.method !== "POST") return fail(405);
       if (!reading && !ownerCard && req.method !== "POST" && req.method !== "PUT") return fail(405);
@@ -137,8 +206,7 @@ createServer(async (req,res) => {
       res.end(readFileSync("dist/" + file));
       return;
     }
-    const token = Buffer.from(req.headers.authorization || "");
-    if (token.length !== expected.length || !timingSafeEqual(token, expected)) return fail(401);
+    if (!authorize(req)) return fail(401);
     if (timing) {
       if (req.method!=="PUT") return fail(405);
       const parts = [];

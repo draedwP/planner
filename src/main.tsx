@@ -31,7 +31,7 @@ import { Recovery } from "./Recovery.tsx";
 import { mergeBackup, readable } from "./backup.ts";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number } };
+type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number }; deviceToken?: string };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -109,6 +109,44 @@ function App() {
   const running = useRef(false);
   const [sharing, setSharing] = useState(false);
   const [timeNote, notifyTimes] = useState("");
+  const [pairingNote, setPairingNote] = useState("");
+  const [pairingCode, setPairingCode] = useState("");
+  const [deviceLabel, setDeviceLabel] = useState("");
+  useEffect(() => {
+    if (data.deviceToken && access.current && !access.current.value) access.current.value = data.deviceToken;
+  }, [data.deviceToken]);
+  async function createPairingCode() {
+    const token = access.current?.value;
+    if (!token) return setPairingNote("Sync once on this device before creating a sign-in code.");
+    try {
+      const response = await fetch("/api/device/invite", {
+        method:"POST", headers:{Authorization:"Bearer "+token}, redirect:"error", cache:"no-store",
+        signal:AbortSignal.timeout(6000),
+      });
+      if (!response.ok) throw Error("Could not create a sign-in code.");
+      const result = await response.json();
+      if (typeof result.code !== "string") throw Error("The server returned an invalid sign-in code.");
+      setPairingCode(result.code);
+      setPairingNote("Use this code once on the new device. It expires in 10 minutes.");
+    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not create a sign-in code."); }
+  }
+  async function pairDevice() {
+    const code = pairingCode.trim().toUpperCase();
+    if (!/^[A-Z2-9]{8}$/.test(code)) return setPairingNote("Enter the 8-character sign-in code.");
+    try {
+      const response = await fetch("/api/device/pair", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({code,label:deviceLabel.trim() || "New device"}),
+        redirect:"error", cache:"no-store", signal:AbortSignal.timeout(6000),
+      });
+      if (!response.ok) throw Error(response.status===401 ? "This code is invalid, expired or already used." : "Could not pair this device.");
+      const result = await response.json();
+      if (typeof result.token !== "string" || !/^[0-9a-f]{64}$/.test(result.token)) throw Error("The server returned an invalid device token.");
+      if (!await change(d => ({...d,deviceToken:result.token}))) throw Error("Could not save this device token locally.");
+      if (access.current) access.current.value = result.token;
+      setPairingNote("This device is paired. Sync to load your private planner.");
+    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not pair this device."); }
+  }
   async function shareTimes() {
     const token = access.current?.value;
     if (!token || !data.shared) return notifyTimes("Enter your private sync key and sync first.");
@@ -778,11 +816,26 @@ function App() {
               void sync(input.value, submitter?.id === "start-sync");
             }}>
               <label>Server access key
-                <input ref={access} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
+                <input ref={access} defaultValue={data.deviceToken ?? ""} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
               </label>
               <button disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
               {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this session</button>}
             </form>
+            <div className="device-pairing">
+              <h3>One-time sign-in for a new device</h3>
+              <p>Pair a new Mac, Mac mini or phone without sharing the master key. The code works once and expires after 10 minutes.</p>
+              <label>New device name
+                <input value={deviceLabel} onChange={event=>setDeviceLabel(event.target.value)} maxLength={80} placeholder="iPhone, Mac mini…" />
+              </label>
+              <label>One-time sign-in code
+                <input value={pairingCode} onChange={event=>setPairingCode(event.target.value.toUpperCase())} inputMode="text" maxLength={8} pattern="[A-Z2-9]{8}" placeholder="ABCDEFGH" />
+              </label>
+              <div className="actions">
+                <button type="button" onClick={pairDevice}>Pair this device</button>
+                <button type="button" onClick={createPairingCode}>Create code on this device</button>
+              </div>
+              <p role="status">{pairingNote}</p>
+            </div>
             {automatic && <button disabled={busy} onClick={()=>{
               enable(false);
               if (access.current) access.current.value = "";
