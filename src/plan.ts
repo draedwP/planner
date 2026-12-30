@@ -6,14 +6,19 @@ export type Entry = Task & {
   moves: number;
   area?: string;
   estimateMinutes?: number;
+  remindBefore?: number[]; // Minutes before the deadline, or before the start without one.
   deleted?: true; // Kept as an empty, completed row so other devices learn about the deletion.
 };
 
 const removedTitle = "Deleted";
 
-export function validateDetails({area,estimateMinutes,event}: Entry) {
-  if (event && (area !== undefined || estimateMinutes !== undefined))
-    throw Error("Only tasks can have an area or estimate.");
+export function validateDetails({area,estimateMinutes,remindBefore,event}: Entry) {
+  if (event && (area !== undefined || estimateMinutes !== undefined || remindBefore !== undefined))
+    throw Error("Only tasks can have an area, estimate or own reminders.");
+  if (remindBefore !== undefined && (!Array.isArray(remindBefore) || remindBefore.length > 5 ||
+      new Set(remindBefore).size !== remindBefore.length ||
+      remindBefore.some(n => !Number.isInteger(n) || n < 0 || n > 28 * 1440)))
+    throw Error("Use up to 5 different reminder times, each at most 28 days ahead.");
   if (area !== undefined && (typeof area !== "string" || !area.trim() ||
       area !== area.trim() || area.length > 60 || /[\r\n]/.test(area)))
     throw Error("Use up to 60 characters for the area.");
@@ -26,8 +31,18 @@ export function validateRemoval(t: Entry) {
     throw Error("Invalid deleted item.");
 }
 
+function lead(minutes: number) {
+  if (!minutes) return "on time";
+  const [size, unit] = minutes % 1440 === 0 ? [1440, " d"] : minutes % 60 === 0 ? [60, " h"] : [1, " min"];
+  return minutes / size + unit + " before";
+}
+export function reminderText(leads: readonly number[]) {
+  return leads.length ? "Reminds " + leads.map(lead).join(", ") : "No advance reminders";
+}
+
 export function taskDetails(task: Entry) {
-  return [task.area, task.estimateMinutes && task.estimateMinutes + " min"].filter(Boolean).join(" · ");
+  return [task.area, task.estimateMinutes && task.estimateMinutes + " min",
+    task.remindBefore && (task.dueAt || task.plannedAt) && reminderText(task.remindBefore)].filter(Boolean).join(" · ");
 }
 
 // repeat() names later occurrences after the first one: id, id:1, id:2.

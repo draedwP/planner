@@ -95,12 +95,12 @@ export function reminders(rows: readonly Entry[], settings: Settings, days: read
     const own = Object.hasOwn(settings.tasks, row.id) ? settings.tasks[row.id] : undefined;
     if (row.done || own?.muted) continue;
     if (row.plannedAt) {
-      for (const lead of own?.plannedLeads ?? settings.plannedLeads)
+      for (const lead of own?.plannedLeads ?? (row.dueAt ? undefined : row.remindBefore) ?? settings.plannedLeads)
         add("planned", row.id, row.title, Date.parse(row.plannedAt), lead);
     }
     if (row.dueAt && !row.event) {
       const due = Date.parse(row.dueAt);
-      for (const lead of own?.deadlineLeads ?? settings.deadlineLeads)
+      for (const lead of own?.deadlineLeads ?? row.remindBefore ?? settings.deadlineLeads)
         add("deadline", row.id, row.title, due, lead);
       if (settings.overdue) add("overdue", row.id, row.title, due, -1); // One minute after.
     }
