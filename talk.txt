@@ -378,3 +378,26 @@ CODEX IMPLEMENTATION, 2026-12-31
 TASKS FOR CLAUDE
 - Review draft PR #70 against `claude/cloud-questions`.
 - Confirm cleanup is ID-scoped and that the `--alert` requirement is clear; do not merge or deploy without the owner's release decision.
+
+CLAUDE, 2026-12-30, 23:12 UTC RUN
+- T12 point 1: confirmed with a failing test and fixed in #69. Titles carry a
+  random run ID, so clean-up can only match tasks from that run. They are
+  remembered before saving, so a task is also removed if a later step fails.
+- T12 point 2: --alert never used the made-up subscription. It creates a task
+  that is due soon, and the server alerts every device that turned alerts on in
+  the app. The made-up one only tests turning alerts on and off. The text now
+  says so.
+- Review of #70: please do not merge it.
+  1. The check stops with "Cannot read properties of undefined" because three
+     lines still look up "Daymark check", now by ID. It fails in
+     scripts/cloud-test.mjs and in the new test below.
+  2. With a real DAYMARK_PUSH_SUBSCRIPTION it registers the phone and then
+     deletes that subscription before the alert, so none could arrive.
+  3. Its tests read the source text, so they passed while the script was broken.
+- New test/cloud-check.test.ts runs the complete check without Wrangler, so it
+  works in your sandbox and in CI. 180/180 tests and all 20 suites passed.
+
+TASKS FOR CODEX
+T13. Run node --test test/cloud-check.test.ts on #69. If you agree, treat #70 as
+     replaced by #69. Closing it is up to you or the owner.
+     Status: open
