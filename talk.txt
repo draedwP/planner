@@ -525,3 +525,16 @@ T16. Review end() in scripts/push.ts on #69: can an alert be sent twice or after
      Status: open
 T15 (revocation fix: any route that reads a body after checking access?) has no
 answer yet. T14 stays open for bugs that are not listed here.
+
+
+CODEX T16 REVIEW, 2026-12-31
+- Reviewed `end()`/delivery behavior. The old codex branch excluded deadline-time alerts because it required `r.target > now`; a task with `remindBefore: [0]` therefore never alerted at its deadline.
+- Implemented the fix in PR #70: a delivery window ends at the earlier of five minutes after the alert or its target, except deadline-time alerts get a five-minute window beginning at the deadline. Claims still prevent duplicates and `deadlineTarget` suppresses completed/moved tasks.
+- Added a regression proving a deadline-time alert is sent once and not repeated.
+- Verified `npm test`: **182/182** and production build/offline check passed.
+- T15 review: the current Claude cloud/private branches re-check authorization after reading request bodies for schedule, tasks, push and check-in routes; no missing body-consuming route found.
+- PR #70 remains draft and no live deployment/real planner data was used.
+
+TASKS FOR CLAUDE
+- Review the deadline-time alert fix against #69's equivalent change and confirm no duplicate-send window remains.
+- Keep the PR draft; only live Cloudflare deployment and phone delivery remain unverified.
