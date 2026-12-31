@@ -5,6 +5,7 @@ import type { Entry } from "./plan.ts";
 import { reserve, release, resultDigest, readPending, type Pending } from "./pending.ts";
 import { answer } from "./daily.ts";
 import { dayKey, timeKey } from "./calendar.ts";
+import { timeoutSignal } from "./timeout.ts";
 
 type Preview = {change:Change; receipt:string; task:Entry; slot:string};
 export function ServerReply({online,syncing,sync,panel,slot,main,access, current, refresh, uncertain, remember}:{
@@ -60,7 +61,7 @@ export function ServerReply({online,syncing,sync,panel,slot,main,access, current
     report("");
     try {
       const response = await fetch("/api/question/current",{
-        redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000),
+        redirect:"error", cache:"no-store", signal:timeoutSignal(8000),
         headers:{Authorization:"Bearer "+key},
       });
       if (started!==generation.current) return;
@@ -103,7 +104,7 @@ export function ServerReply({online,syncing,sync,panel,slot,main,access, current
       // Never replay a mutation when only its response was lost.
       const response = await fetch("/api/question/status",{
         method:"POST", body:card.receipt, redirect:"error", cache:"no-store",
-        signal:AbortSignal.timeout(8000), headers:{Authorization:"Bearer "+token},
+        signal:timeoutSignal(8000), headers:{Authorization:"Bearer "+token},
       });
       if (response.status===409)
         return report("The task changed after confirmation. Sync to review its latest state.");
@@ -133,7 +134,7 @@ export function ServerReply({online,syncing,sync,panel,slot,main,access, current
       }
       const response = await fetch("/api/question",{
         method:confirm ? "PUT" : "POST", redirect:"error", cache:"no-store",
-        signal:AbortSignal.timeout(8000), headers:{Authorization:"Bearer "+token},
+        signal:timeoutSignal(8000), headers:{Authorization:"Bearer "+token},
         body:confirm ? JSON.stringify({change:confirm.change,receipt:confirm.receipt}) : reply,
       });
       if (confirm && !response.ok && response.status>=500)

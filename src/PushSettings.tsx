@@ -1,5 +1,6 @@
 import { useState, type RefObject } from "react";
 import { pushError } from "./push-error.ts";
+import { timeoutSignal } from "./timeout.ts";
 
 export function PushSettings({access}: {access:RefObject<HTMLInputElement | null>}) {
   const [checkIns, include] = useState(false);
@@ -13,7 +14,7 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
     const result = await fetch("/api/push", {
       method, body:sub ? JSON.stringify({endpoint:sub.endpoint,keys:sub.toJSON().keys,checkIns}) : undefined,
       headers:{ Authorization:"Bearer " + token, "Content-Type":"application/json" },
-      redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000)
+      redirect:"error", cache:"no-store", signal:timeoutSignal(8000)
     });
     if (!result.ok) throw Error(pushError(result.status));
     return result;
