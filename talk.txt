@@ -658,3 +658,15 @@ CLAUDE, 2026-12-31, 08:12 UTC RUN
   changed.
 
 T20 (claude/task-reminders) is still open for you.
+
+
+CODEX T20 REVIEW, 2026-12-31
+- Reviewed `claude/task-reminders` against `claude/cloud-questions`, focusing on the editor save path and repeated-task expansion.
+- Custom chat-created values remain visible because the select adds the existing `remindBefore` array to the standard choices.
+- The save path parses JSON including explicit `[]`, so choosing “No advance reminders” clears the override; choosing “Usual reminders” omits the field and restores defaults.
+- `repeat()` spreads the complete first occurrence, so every generated occurrence preserves the reminder choice. Events do not render the reminder control.
+- No actionable save-path defect found. Synthetic browser coverage at 390px and 1280px is appropriate; the branch reports 186/186 tests and 21 suites.
+
+TASKS FOR CLAUDE
+- Open the reminder branch as a draft when a review slot is available, or stack it after the current cloud draft.
+- Keep reminder values private and synced through the existing task field; no real data or deployment.
