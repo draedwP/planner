@@ -86,6 +86,19 @@ try:
             sync_panel(device)
             assert device.locator("[name=access]").input_value() == token
 
+            # Opening offline shows the saved copy. The missed change arrives once the connection returns.
+            device.wait_for_function("() => navigator.serviceWorker.controller !== null")
+            device.context.set_offline(True)
+            late = "Synthetic late change %d" % other
+            add(late)
+            device.reload()
+            device.get_by_text(title).first.wait_for()
+            device.get_by_text("Offline · Sync resumes on reconnect").wait_for()
+            assert device.get_by_text(late).count() == 0
+            device.context.set_offline(False)
+            device.get_by_text(late).first.wait_for()
+            sync_panel(device)
+
             # Stopping auto-sync is remembered on this device until it is started again.
             press(device, "Stop auto-sync")
             device.get_by_text("Auto-sync stopped", exact=False).wait_for()
@@ -96,10 +109,6 @@ try:
             assert device.get_by_role("button", name="Stop auto-sync").count() == 0
             press(device, "Auto-sync this device")
             device.get_by_role("button", name="Stop auto-sync").wait_for()
-            device.reload()
-            sync_panel(device)
-            press(device, "Stop auto-sync")
-            device.get_by_text("Auto-sync stopped", exact=False).wait_for()
 
             # The owner key is never stored, so that device still starts signed out.
             owner.reload()
@@ -112,8 +121,12 @@ try:
             press(owner, "Manage paired devices")
             owner.locator("li").filter(has_text="Synthetic device %d" % other).get_by_role("button", name="Revoke").click()
             owner.get_by_text("Device access revoked.").wait_for()
-            press(device, "Sync now")
-            device.get_by_text("key", exact=False).first.wait_for()
+            # A revoked device pauses on opening and keeps its saved tasks.
+            device.reload()
+            device.get_by_text("Sync paused. Open Private sync for details.").wait_for()
+            assert device.get_by_text(title).count() > 0
+            sync_panel(device)
+            assert device.get_by_role("button", name="Stop auto-sync").count() == 0
             press(device, "Forget this device’s sign-in")
             device.get_by_text("Sign-in removed", exact=False).wait_for()
             device.reload()
@@ -121,7 +134,8 @@ try:
             assert device.locator("[name=access]").input_value() == ""
             assert token not in device.evaluate("JSON.stringify(localStorage)")
             print("Pairing, staying signed in, revoking and forgetting passed at", other, "px")
-        assert [row["title"] for row in rows()] == ["Synthetic change 390", "Synthetic change 1280"]
+        assert [row["title"] for row in rows()] == [
+            "Synthetic change 390", "Synthetic late change 390", "Synthetic change 1280", "Synthetic late change 1280"]
         browser.close()
 finally:
     server.kill()

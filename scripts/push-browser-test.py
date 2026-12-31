@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+import socket
 import sqlite3
 import subprocess
 import tempfile
@@ -23,9 +24,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
         for _ in range(50):
             assert server.poll() is None
-            if os.path.exists(path):
+            try: # The database file exists before the server accepts connections.
+                socket.create_connection(("127.0.0.1", 4195), 1).close()
                 break
-            time.sleep(.1)
+            except OSError:
+                time.sleep(.1)
         db = sqlite3.connect(path)
         def devices():
             return db.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
