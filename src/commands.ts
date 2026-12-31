@@ -219,7 +219,7 @@ export function listTasks(rows: Entry[], filter: (typeof filters)[number], query
   const iso = new Date(now).toISOString(), today = dayKey(iso), limit = 60;
   const live = rows.filter(row => !row.deleted && (filter === "completed" ? row.done : !row.done));
   const plan = coach(live, now);
-  const main = plan.main?.task.id;
+  const main = filter === "completed" ? undefined : plan.main?.task.id;
   const suggested = new Set([main, ...plan.extras.map(item => item.task.id)]);
   const on = (row: Entry, test: (day: string) => boolean) =>
     [row.plannedAt, row.dueAt].some(time => time !== null && test(dayKey(time)));
@@ -233,7 +233,9 @@ export function listTasks(rows: Entry[], filter: (typeof filters)[number], query
     return words.every(word => content.includes(word));
   });
   const time = (row: Entry) => row.plannedAt ?? row.dueAt ?? "~";
-  found.sort((a, b) => Number(b.id === main) - Number(a.id === main) || (time(a) < time(b) ? -1 : Number(time(a) > time(b))));
+  found.sort((a, b) => Number(b.id === main) - Number(a.id === main) ||
+    (filter === "completed" ? (time(a) > time(b) ? -1 : Number(time(a) < time(b))) :
+      (time(a) < time(b) ? -1 : Number(time(a) > time(b)))));
   return {
     now: localTime(iso) + " " + spoken(iso).slice(0, 3), timeZone: "Europe/Tallinn", total: found.length,
     ...(found.length > limit ? { note: "Showing the first " + limit + ". Add a query to narrow this down." } : {}),
