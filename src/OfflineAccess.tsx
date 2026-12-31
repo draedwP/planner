@@ -1,22 +1,5 @@
 import { useState } from "react";
-
-function verify(repair: boolean) {
-  return new Promise<boolean>((resolve,reject) => {
-    const worker = navigator.serviceWorker?.controller;
-    if (!worker) return reject();
-    const channel = new MessageChannel();
-    const timeout = setTimeout(() => {
-      channel.port1.close();
-      reject();
-    }, 10000);
-    channel.port1.onmessage = event => {
-      clearTimeout(timeout);
-      channel.port1.close();
-      resolve(event.data === true);
-    };
-    worker.postMessage({type:"daymark-offline",repair},[channel.port2]);
-  });
-}
+import { verifyOffline } from "./offline.ts";
 
 export function OfflineAccess() {
   const [busy, checking] = useState(false);
@@ -27,7 +10,7 @@ export function OfflineAccess() {
     checking(true);
     report(repair ? "Repairing offline files…" : "Checking offline files…");
     try {
-      const ready = await verify(repair);
+      const ready = await verifyOffline(repair);
       offerRepair(!ready);
       report(ready ? "Ready for offline startup." : repair ?
         "Repair failed. Reconnect and reopen Daymark to check for updates." :
