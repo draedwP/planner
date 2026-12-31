@@ -104,6 +104,7 @@ self.addEventListener("push", event => {
   event.waitUntil(self.registration.showNotification("Daymark", {
     tag, body: tag.startsWith("check-in:") ?
       "Time for your daily check-in. Open Daymark to review your main task." :
+      tag.endsWith(",0]") ? "A deadline is now. Open Daymark to review it." :
       "A deadline is approaching. Open Daymark to review it.",
     icon: "/icon-192.png",
   }));

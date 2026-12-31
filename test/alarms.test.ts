@@ -80,3 +80,10 @@ test("unclear deadlines, duplicate IDs and an invalid time are refused", () => {
   assert.throws(() => deadlineCalendar([task(), task()], now));
   assert.throws(() => deadlineCalendar([task()], NaN), RangeError);
 });
+test("a task's own reminder times replace the usual alarms", () => {
+  const triggers = (remindBefore?: number[]) => values(deadlineCalendar([task({ remindBefore })], now), "TRIGGER");
+  assert.deepEqual(triggers([2880, 90, 0]), ["-PT48H", "-PT90M", "PT0M"]);
+  assert.deepEqual(triggers([]), []);
+  assert.deepEqual(triggers(), ["-PT24H", "-PT1H", "-PT15M"]);
+  assert.deepEqual(values(deadlineCalendar([task({ remindBefore: [] })], now), "DTSTART"), ["20270114T150000Z"]);
+});

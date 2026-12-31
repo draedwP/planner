@@ -232,8 +232,11 @@ export function listTasks(rows: Entry[], filter: (typeof filters)[number], query
     const content = [row.title, row.nextStep, row.area].join(" ").toLowerCase().replaceAll("ё", "е");
     return words.every(word => content.includes(word));
   });
-  const time = (row: Entry) => row.plannedAt ?? row.dueAt ?? "~";
-  found.sort((a, b) => Number(b.id === main) - Number(a.id === main) || (time(a) < time(b) ? -1 : Number(time(a) > time(b))));
+  // Completed tasks run from the latest date back. Tasks without a date always come last.
+  const completed = filter === "completed";
+  const time = (row: Entry) => row.plannedAt ?? row.dueAt ?? (completed ? "" : "~");
+  const order = (a: string, b: string) => a === b ? 0 : (a < b) === completed ? 1 : -1;
+  found.sort((a, b) => Number(b.id === main) - Number(a.id === main) || order(time(a), time(b)));
   return {
     now: localTime(iso) + " " + spoken(iso).slice(0, 3), timeZone: "Europe/Tallinn", total: found.length,
     ...(found.length > limit ? { note: "Showing the first " + limit + ". Add a query to narrow this down." } : {}),

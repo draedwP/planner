@@ -20,7 +20,7 @@ const tools = [
     name: "list_tasks", title: "List tasks",
     description: "Read tasks from the user's Daymark planner. Also returns the current Tallinn date and time, which you need before working out dates such as tomorrow or Friday. Call this first to get the id and revision of a task.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
-      filter: { type: "string", enum: filters, description: "all means every open task. upcoming means the next 14 days." },
+      filter: { type: "string", enum: filters, description: "all means every open task. upcoming means the next 14 days. completed starts with the latest planned date. The day a task was finished is not recorded." },
       query: { type: "string", description: "Only tasks containing all of these words. Use word stems for inflected languages, or leave it out and choose yourself." },
     } },
     annotations: { readOnlyHint: true, openWorldHint: false },

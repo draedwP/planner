@@ -20,7 +20,9 @@ The last verified time records a successful exchange on this device. Later edits
 can still be pending. Invalid responses, failed authorization, rate limits and
 missing server history stop automatic checks. Open Private sync for details and
 restart only after resolving the issue or waiting for the limit to reset. Stop auto-sync clears the key.
-Reloading or closing the page also ends the session. Imported snapshots and timers stay local.
+Reloading or closing the page also ends the session. A paired device is different: it keeps its
+own sign-in, so after its first sync, auto-sync starts again whenever Daymark opens. Stop auto-sync
+turns this off on that device until you start it again. Imported snapshots and timers stay local.
 A concurrent edit becomes a separate Conflict item for manual review.
 If the server database is replaced or restored from an older backup, devices that
 hold newer tasks stop syncing and change nothing. To continue, open Private sync and

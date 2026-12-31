@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -12,7 +13,7 @@ const port = 4213;
 const vapid = webpush.generateVAPIDKeys();
 const server = spawn(process.execPath, ["scripts/private.ts"], {
   cwd: process.cwd(),
-  env: { ...process.env, DAYMARK_KEY:key, DAYMARK_DB:join(root,"daymark.sqlite"), PORT:String(port),
+  env: { ...process.env, DAYMARK_KEY:key, DAYMARK_DB:join(root,"daymark.sqlite"), PORT:String(port), DAYMARK_QUESTION_KEY:randomBytes(32).toString("hex"),
     DAYMARK_PUSH_PUBLIC:vapid.publicKey, DAYMARK_PUSH_PRIVATE:vapid.privateKey, DAYMARK_PUSH_CONTACT:"mailto:owner@example.invalid" },
   stdio: "ignore",
 });
@@ -52,11 +53,23 @@ try {
       endpoint:"https://web.push.apple.com/kept",keys:{auth:"B".repeat(22),p256dh:vapid.publicKey}})});
     if (denied.status !== 403) throw Error("A paired device changed another device's alerts: "+method+" "+denied.status);
   }
+  // These requests start while the device is still paired and finish after it is revoked.
+  const slow = [["PUT","/api/tasks",{version:0,rows:[]}],["PUT","/api/schedule",{morning:"07:00",evening:"21:00",revision:0}],
+    ["POST","/api/check-in",{id:"a",expectedRevision:1,answer:"done"}],["POST","/api/question/status","0".repeat(64)],["PUT","/api/question",{}]].map(([method,path,value]) => {
+    const body = typeof value === "string" ? value : JSON.stringify(value);
+    const open = request(url+path,{method,headers:{Authorization:"Bearer "+paired.token,"Content-Length":body.length}});
+    const status = new Promise((done,failed)=>{ open.on("response",r=>{ r.resume(); done(r.statusCode); }); open.on("error",failed); });
+    open.write(body.slice(0,1));
+    return {path,finish:()=>{ open.end(body.slice(1)); return status; }};
+  });
+  await new Promise(resolve=>setTimeout(resolve,300));
   const revoked = await fetch(url+"/api/device/revoke",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:paired.id})});
   if (revoked.status !== 204) throw Error("Device revocation failed");
   if (subscribed() !== "kept,owner") throw Error("Wrong alert subscriptions after revocation: "+subscribed());
   const afterRevoke = await fetch(url+"/api/tasks",{headers:{Authorization:"Bearer "+paired.token}});
   if (afterRevoke.status !== 401) throw Error("Revoked device token still worked");
+  const late = await Promise.all(slow.map(async({path,finish})=>path+" "+await finish()));
+  if (late.some(result=>!result.endsWith(" 401"))) throw Error("A revoked device could finish a request: "+late.join(", "));
   const replay = await fetch(url+"/api/device/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:invite.code})});
   if (replay.status !== 401) throw Error("Pairing code was reusable");
   console.log("One-time device pairing, token auth and replay protection passed");

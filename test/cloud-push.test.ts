@@ -1,28 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
-import worker, { Planner } from "../cloud/worker.ts";
+import worker from "../cloud/worker.ts";
+import { key, planner, row } from "./cloud-planner.ts";
 import { encrypt } from "../cloud/webpush.ts";
 
-const key = "a".repeat(64), now = Date.parse("2027-01-04T10:00:00.000Z");
-const row = (id: string, changes = {}) => ({ id, title: "Synthetic " + id, nextStep: null, revision: 1,
-  plannedAt: null, dueAt: null, done: false, moves: 0, event: false, ...changes });
+const now = Date.parse("2027-01-04T10:00:00.000Z");
 
-// The Durable Object's storage, backed by node:sqlite.
-function planner() {
-  const db = new DatabaseSync(":memory:");
-  const exec = (query: string, ...values: (string | number)[]) => {
-    if (!values.length && query.includes(";")) { db.exec(query); return { toArray: () => [], rowsWritten: 0 }; }
-    const statement = db.prepare(query);
-    const rows = statement.all(...values) as Record<string, string | number>[];
-    return { toArray: () => rows, rowsWritten: Number((db.prepare("SELECT changes() AS n").get() as { n: number }).n) };
-  };
-  const object = new Planner({ storage: { sql: { exec } } }, { DAYMARK_KEY: key } as never);
-  const send = (path: string, method = "GET", body?: unknown, token = key) => object.fetch(new Request("https://daymark.example.test" + path,
-    { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + token } }));
-  return { object, send, tick: () => object.fetch(new Request("https://planner/alerts")) };
-}
 function browser(name: string) {
   const own = createECDH("prime256v1"), auth = randomBytes(16);
   const point = own.generateKeys();
@@ -167,4 +151,27 @@ test("bad subscriptions and the internal schedule address are refused", async ()
   const env = { DAYMARK_KEY: key, PLANNER: { idFromName: () => { throw Error("Reached the planner"); } } } as never;
   assert.equal((await worker.fetch(new Request("https://daymark.example.test/alerts", { headers: { Authorization: "Bearer " + key } }), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://daymark.example.test/api/push"), env)).status, 401);
+});
+test("a device revoked while it is sending changes nothing", async () => {
+  const { object, send } = planner();
+  const { code } = await (await send("/api/device/invite", "POST", {})).json() as { code: string };
+  const lost = await (await send("/api/device/pair", "POST", { code })).json() as { token: string; id: string };
+  const slow = [["PUT", "/api/tasks", { version: 0, rows: [row("a")] }], ["PUT", "/api/schedule", { morning: "07:00", evening: "21:00", revision: 0 }],
+    ["POST", "/api/question/status", {}], ["PUT", "/api/question", {}]].map(([method, path, value]) => {
+    let finish = () => {};
+    const body = new ReadableStream({ start(stream) {
+      finish = () => { stream.enqueue(new TextEncoder().encode(JSON.stringify(value))); stream.close(); };
+    } });
+    const answer = object.fetch(new Request("https://daymark.example.test" + path,
+      { method: method as string, body, duplex: "half", headers: { Authorization: "Bearer " + lost.token } } as RequestInit));
+    return { path, answer, finish };
+  });
+  await new Promise(done => setTimeout(done, 20)); // Every request has passed the first check.
+  assert.equal((await send("/api/device/revoke", "POST", { id: lost.id })).status, 204);
+  for (const { path, answer, finish } of slow) {
+    finish();
+    assert.equal((await answer).status, 401, path as string);
+  }
+  const { version, shared } = await (await send("/api/tasks")).json() as { version: number; shared: { revision: number } };
+  assert.deepEqual([version, shared.revision], [0, 0]);
 });

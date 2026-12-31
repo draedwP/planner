@@ -44,6 +44,7 @@ reminders appear on return. Server push and calendar backup are optional.
 
 On Calendar, expand **Back up deadline alerts** and download the .ics file.
 The export includes future deadlines on open tasks, even without a planned start.
+Alarms follow a task's own reminder times. Other tasks get 24 hours, one hour and 15 minutes.
 Titles are hidden unless you choose to include them. Dates and times remain visible.
 Treat the file as private.
 
@@ -54,7 +55,8 @@ Replace the previous import after editing deadlines or completing tasks to avoid
 ## Optional private deadline push
 
 The private Node server checks synced, unfinished task deadlines every 30 seconds.
-It targets 24 hours, one hour and 15 minutes before each deadline. It retries
+It targets 24 hours, one hour and 15 minutes before each deadline, or the task's own
+reminder times. It retries
 transient failures for up to five minutes. It must remain running with network
 access. Delivery is best effort. Local snoozes, unsynced changes and local
 check-in times are independent of this schedule.

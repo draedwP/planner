@@ -18,12 +18,27 @@ Create a free account at cloudflare.com. Then, in the planner folder:
 
 Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3 to update. Tasks are kept.
 
+## Check the deployment
+
+Do this once, before adding real tasks. It uses one synthetic task, removes it again and stops
+without changing anything if the planner already has tasks.
+
+1. Run `node scripts/cloud-check.mjs https://daymark.NAME.workers.dev` with your address and paste both keys
+   when asked. They are not shown or stored. Every line should start with OK. A check-in is skipped before
+   its morning time or if it was already answered.
+2. On your phone, open the address, sync with DAYMARK_KEY and turn on **Deadline alerts while closed**.
+   Run the same command with `--alert` at the end, close Daymark and wait up to four minutes for the alert.
+   Only seeing it on the phone proves delivery. The other lines do not.
+3. Connect Claude as described below and ask “Which tasks do I have today?”.
+
+If a line says FAILED, copy that line. It contains no keys or task text.
+
 ## Use it
 
 - **App:** open the address, add it to the Home Screen or Dock, and sync with DAYMARK_KEY.
   Tasks saved at another address, such as localhost, stay there. Move them with a backup file.
 - **Other devices:** under Private sync choose **Create code on this device**, then enter the code on the new
-  device. It stays signed in without the key. **Manage paired devices** cuts off a lost one.
+  device. It stays signed in without the key and, after its first sync, updates whenever you open Daymark. **Manage paired devices** cuts off a lost one.
 - **Claude:** in Settings → Connectors add a custom connector with your address plus `/mcp`. Under Request
   headers set `Authorization` to `Bearer` followed by DAYMARK_CHAT_KEY. See [the chat guide](chat.md)
   for approval settings and privacy.
@@ -37,9 +52,10 @@ Until both keys are set, planner data and chat stay closed. Repeat steps 1 and 3
 - Alerts while Daymark is closed need no extra keys. On each device open Private sync → **Deadline alerts while
   closed**, choose **Check push setup** and then enable them. On iPhone, add Daymark to the Home Screen first.
   They arrive within about a minute, contain no task text and cover synced deadlines. You can add daily check-ins.
-- Server check-in questions are not available here yet. A daily check-in alert can therefore arrive even if
-  you already answered on another device. Copy and paste check-ins work.
+- **Use ChatGPT across devices** works here: load the question on one device, paste the reply on any synced one,
+  and confirm the shown change. Once confirmed, that check-in is closed on all devices and sends no alert.
+  The separate question key for schedulers is only in the private Node server.
 - Download a backup now and then. See “Back up and restore” in the app footer.
 
 After building, `node scripts/cloud-test.mjs` tests this in Cloudflare’s local runtime without an account.
-It does not prove a live deployment. After deploying, check once that sync, pairing, a closed-app alert and the Claude connector work.
+It does not prove a live deployment. That is what the deployment check above is for.

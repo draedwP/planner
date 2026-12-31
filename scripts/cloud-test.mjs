@@ -8,10 +8,19 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const key = randomBytes(32).toString("hex"), chat = randomBytes(32).toString("hex");
 const folder = mkdtempSync(tmpdir() + "/daymark-cloud-"), url = "http://127.0.0.1:4206";
-let child;
+let child, state = folder + "/first";
+// The check that the owner runs after deploying.
+async function check(...options) {
+  const run = spawn(process.execPath, ["scripts/cloud-check.mjs", url, ...options], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, DAYMARK_KEY: key, DAYMARK_CHAT_KEY: chat } });
+  let output = "";
+  for (const stream of [run.stdout, run.stderr]) stream.on("data", data => { output += data; });
+  const code = await new Promise(done => run.on("close", done));
+  assert.doesNotMatch(output, new RegExp(key + "|" + chat));
+  return { code, output };
+}
 async function start(...vars) {
   child = spawn(process.env.WRANGLER || "npx", [...(process.env.WRANGLER ? [] : ["--yes", "wrangler@4.177.0"]), "dev", "--local",
-    "--port", "4206", "--ip", "127.0.0.1", "--persist-to", folder, "--show-interactive-dev-session=false",
+    "--port", "4206", "--ip", "127.0.0.1", "--persist-to", state, "--show-interactive-dev-session=false",
     ...vars.flatMap(value => ["--var", value])], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let output = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", data => { output += data; });
@@ -47,7 +56,7 @@ try {
     assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/, path);
   }
   for (const [path, token, status] of [["/api/tasks", "", 401], ["/api/tasks", chat, 401], ["/mcp", key, 401], ["/mcp", "", 401],
-    ["/api/question/current", key, 404], ["/api/push", chat, 401], ["/alerts", key, 404], ["/wrangler.jsonc", "", 404]])
+    ["/api/question/current", key, 204], ["/api/question/current", chat, 401], ["/api/question", key, 405], ["/api/push", chat, 401], ["/alerts", key, 404], ["/wrangler.jsonc", "", 404]])
     assert.equal((await send(path, { token })).status, status, path);
   console.log("App files are public, planner data and chat need their own keys");
 
@@ -121,6 +130,26 @@ try {
   assert.equal((await tool("undo_change", { token: preview.token })).undone, true);
   assert.equal((await tool("list_tasks", { filter: "all" })).total, 0);
   console.log("Chat changes, tasks and undo survive a restart");
+
+  const used = await planner();
+  await put(used.version, [...used.rows, { ...row, id: "real" }]);
+  const before = await planner(), refused = await check();
+  assert.equal(refused.code, 1);
+  assert.match(refused.output, /already has tasks/);
+  assert.deepEqual(await planner(), before);
+  await stop();
+  state = folder + "/second";
+  await start("DAYMARK_KEY:" + key, "DAYMARK_CHAT_KEY:" + chat);
+  // An early morning time lets the check-in part run at any hour.
+  await send("/api/schedule", { method: "PUT", body: JSON.stringify({ morning: "00:00", evening: "20:30", revision: 0 }) });
+  for (const [options, checkIn] of [[[], /OK  Check-in/], [["--alert"], /--  Check-in.*skipped/]]) { // It can be repeated, because it leaves no task behind.
+    const { code, output } = await check(...options);
+    assert.equal(code, 0, output);
+    assert.match(output, checkIn);
+    assert.equal((await planner()).rows.filter(r => !r.deleted).length, 0);
+    assert.ok((await (await send("/api/device/list")).json()).devices.every(d => d.revoked_at));
+  }
+  console.log("The deployment check passes on a new planner and refuses one with tasks");
 } finally {
   if (child?.exitCode === null) await stop();
   rmSync(folder, { recursive: true, force: true });

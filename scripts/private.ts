@@ -200,6 +200,7 @@ createServer(async (req,res) => {
           parts.push(chunk);
         }
       }
+      if (!reading && !authorize(req)) return fail(401); // Revoked while sending.
       const current = plannerSnapshot();
       const rows = checked(JSON.parse(String(current.rows)));
       const body = Buffer.concat(parts).toString();
@@ -267,6 +268,7 @@ createServer(async (req,res) => {
         if (bytes>512) return fail(413);
         parts.push(chunk);
       }
+      if (!authorize(req)) return fail(401); // Revoked while sending.
       const {morning,evening,revision} = checkedTimes(JSON.parse(Buffer.concat(parts).toString()));
       if (!writeTimes.run(morning,evening,revision).changes) return fail(409);
       const saved = checkedTimes(readTimes.get());
@@ -308,6 +310,7 @@ createServer(async (req,res) => {
         if (bytes > 8192) return fail(413);
         parts.push(chunk);
       }
+      if (!authorize(req)) return fail(401); // Revoked while sending.
       const change = JSON.parse(Buffer.concat(parts).toString());
       const current = plannerSnapshot();
       const rows = checked(JSON.parse(String(current.rows)));
@@ -332,6 +335,7 @@ createServer(async (req,res) => {
         if (size > 2000000) return fail(413);
         buffers.push(chunk);
       }
+      if (!authorize(req)) return fail(401); // Revoked while sending.
       const {version,rows} = JSON.parse(Buffer.concat(buffers).toString());
       if (!Number.isSafeInteger(version)) return fail(400);
       const next = new Map(checked(rows).map(t=>[t.id,t]));

@@ -1,12 +1,16 @@
 import { createChat, type Change } from "../src/chat.ts";
 import { checked, checkedTimes } from "../src/sync.ts";
+import { timingSafeEqual } from "node:crypto";
+import { dayKey } from "../src/calendar.ts";
+import { answer } from "../src/daily.ts";
+import { currentQuestion } from "../scripts/question.ts";
 import { delivery, type Database } from "../scripts/push.ts";
 import { createKeys, sendPush } from "./webpush.ts";
 
 // Daymark in the owner's own Cloudflare account: the app, private sync and the chat connection.
 // One Durable Object holds the planner, so saves happen one at a time.
 type Row = Record<string, string | number>;
-type Context = { storage: { sql: { exec(query: string, ...values: (string | number)[]): { toArray(): Row[]; rowsWritten: number } } } };
+type Context = { storage: { transactionSync<T>(work: () => T): T; sql: { exec(query: string, ...values: (string | number)[]): { toArray(): Row[]; rowsWritten: number } } } };
 type Env = {
   DAYMARK_KEY?: string;
   DAYMARK_CHAT_KEY?: string;
@@ -20,6 +24,7 @@ const json = (body: string) => new Response(body, { headers: { ...headers, "Cont
 const methods: Record<string, readonly string[]> = {
   "/api/tasks": ["GET", "PUT"], "/api/schedule": ["PUT"], "/api/device/list": ["GET"],
   "/api/push": ["GET", "PUT", "DELETE"],
+  "/api/question": ["POST", "PUT"], "/api/question/current": ["GET"], "/api/question/status": ["POST"],
   "/api/device/invite": ["POST"], "/api/device/revoke": ["POST"], "/api/device/pair": ["POST"],
 };
 const strong = (key?: string) => !!key && /^[a-f0-9]{64}$/.test(key);
@@ -56,6 +61,7 @@ export default {
 };
 
 export class Planner {
+  storage: Context["storage"];
   sql: Context["storage"]["sql"];
   answer: ReturnType<typeof createChat>;
   key: string;
@@ -63,6 +69,7 @@ export class Planner {
   push: ReturnType<typeof delivery>;
   constructor(context: Context, env: Env) {
     this.key = env.DAYMARK_KEY ?? "";
+    this.storage = context.storage;
     this.sql = context.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS planner(id INTEGER PRIMARY KEY, version INTEGER, rows TEXT);
       INSERT OR IGNORE INTO planner VALUES(1,0,'[]');
@@ -70,6 +77,8 @@ export class Planner {
       INSERT OR IGNORE INTO schedule VALUES(1,'08:30','20:30',0);
       CREATE TABLE IF NOT EXISTS device_tokens(id TEXT PRIMARY KEY, token_hash TEXT UNIQUE, label TEXT, created_at INTEGER, revoked_at INTEGER);
       CREATE TABLE IF NOT EXISTS pairing_codes(code_hash TEXT PRIMARY KEY, expires_at INTEGER);
+      CREATE TABLE IF NOT EXISTS answered_slots(slot TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS question_receipts(receipt TEXT PRIMARY KEY, slot TEXT UNIQUE, task_id TEXT, revision INTEGER);
       CREATE TABLE IF NOT EXISTS push_keys(id INTEGER PRIMARY KEY, public TEXT, private TEXT, contact TEXT);
       CREATE TABLE IF NOT EXISTS changes(token TEXT PRIMARY KEY, expires INTEGER, change TEXT);`);
     const { morning, evening } = this.times();
@@ -89,7 +98,7 @@ export class Planner {
     this.push = delivery(database, async (device, body, ttl) => {
       const keys = this.pushKeys()!;
       await sendPush(device, body, ttl, keys.contact, keys);
-    }, this.current);
+    }, this.current, slot => this.answered(slot));
     this.answer = createChat({
       load: async () => {
         const { version, rows } = this.read();
@@ -127,9 +136,43 @@ export class Planner {
     const { rows, now: time } = now();
     await this.push.tick(rows, time, now);
   }
+  answered(slot: string) {
+    return this.sql.exec("SELECT 1 FROM answered_slots WHERE slot=?", slot).toArray().length === 1;
+  }
+  // The same rules as scripts/private.ts.
+  question(pathname: string, method: string, body: string) {
+    const { version, rows: saved } = this.read();
+    const rows = checked(JSON.parse(saved));
+    if (pathname === "/api/question/status") {
+      if (!/^[a-f0-9]{64}$/.test(body)) return status(400);
+      const [found] = this.sql.exec("SELECT slot,task_id,revision FROM question_receipts WHERE receipt=?", body).toArray();
+      if (!found) return status(404);
+      const task = rows.find(row => row.id === found.task_id);
+      return task?.revision === found.revision ? json(JSON.stringify({ slot: found.slot, task })) : status(409);
+    }
+    const card = currentQuestion(rows, new Date(), this.key, this.current);
+    if (!card || this.answered(card.slot)) return status(method === "GET" ? 204 : 409);
+    if (method === "GET") return json(JSON.stringify({ slot: card.slot, task: card.task, token: card.token }));
+    if (method === "POST") {
+      const change = card.preview(body);
+      return json(JSON.stringify({ change, receipt: card.receipt(change), task: card.task, slot: card.slot }));
+    }
+    const { change, receipt } = JSON.parse(body), bytes = new TextEncoder();
+    if (typeof receipt !== "string" || !/^[a-f0-9]{64}$/.test(receipt) ||
+        !timingSafeEqual(bytes.encode(receipt), bytes.encode(card.receipt(change)))) return status(409);
+    const next = answer(rows, change), task = next.find(row => row.id === change.id)!;
+    if (!this.write(version, JSON.stringify(next))) return status(409);
+    this.sql.exec("INSERT INTO answered_slots VALUES(?)", card.slot);
+    this.sql.exec("INSERT INTO question_receipts VALUES(?,?,?,?)", receipt, card.slot, task.id, task.revision);
+    this.sql.exec("DELETE FROM question_receipts WHERE rowid NOT IN (SELECT rowid FROM question_receipts ORDER BY rowid DESC LIMIT 2)");
+    return json(JSON.stringify({ version: version + 1, task }));
+  }
   planner() {
     const { version, rows } = this.read();
-    return json('{"version":' + version + ',"rows":' + rows + ',"shared":' + JSON.stringify(this.times()) + "}");
+    const day = dayKey(new Date().toISOString());
+    const confirmed = [day + " Morning", day + " Evening"].filter(slot => this.answered(slot));
+    return json('{"version":' + version + ',"rows":' + rows + ',"shared":' + JSON.stringify(this.times()) +
+      (confirmed.length ? ',"confirmed":' + JSON.stringify(confirmed) : "") + "}");
   }
   // The owner key may do everything. A paired device may only sync.
   async caller(request: Request, pathname: string) {
@@ -170,8 +213,9 @@ export class Planner {
       await this.alerts();
       return status(204);
     }
-    const chat = pathname === "/mcp"; // The Worker has already checked the chat key.
-    if (!chat && pathname !== "/api/device/pair" && !await this.caller(request, pathname)) return status(401);
+    const chat = pathname === "/mcp";
+    const open = chat || pathname === "/api/device/pair"; // The Worker has already checked the chat key.
+    if (!open && !await this.caller(request, pathname)) return status(401);
     if (!(chat ? ["POST"] : methods[pathname]).includes(request.method)) return status(405);
     if (pathname === "/api/device/list")
       return json(JSON.stringify({ devices: this.sql.exec("SELECT id,label,created_at,revoked_at FROM device_tokens ORDER BY created_at DESC").toArray() }));
@@ -183,21 +227,27 @@ export class Planner {
       }
       return json(JSON.stringify({ publicKey: this.pushKeys()!.publicKey, times: this.current }));
     }
+    if (pathname === "/api/question/current") return this.question(pathname, "GET", "");
     if (request.method === "GET") return this.planner();
-    const max = pathname === "/api/tasks" ? limit + 100 : chat ? 65_536 : pathname === "/api/push" ? 8192 : 512;
+    const max = pathname === "/api/tasks" ? limit + 100 : chat ? 65_536 : pathname === "/api/push" || pathname.startsWith("/api/question") ? 8192 : 512;
     if (Number(request.headers.get("Content-Length")) > max) return status(413);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > max) return status(413);
     const body = new TextDecoder().decode(bytes);
+    const caller = open ? "" : await this.caller(request, pathname);
+    if (caller === undefined) return status(401); // Revoked while sending.
     if (chat) {
       const answer = await this.answer(body);
       return answer ? json(JSON.stringify(answer)) : status(202);
     }
     try {
       if (pathname.startsWith("/api/device/")) return await this.device(pathname.slice(12), body);
+      if (pathname.startsWith("/api/question")) {
+        // A confirmation is saved completely or not at all.
+        return this.storage.transactionSync(() => this.question(pathname, request.method, body));
+      }
       if (pathname === "/api/push") {
-        const device = JSON.parse(body), caller = await this.caller(request, pathname);
-        if (!caller) return status(401); // Revoked while sending.
+        const device = JSON.parse(body);
         if (request.method === "PUT" && !this.pushKeys()) return status(409); // The browser must fetch the key first.
         const changed = request.method === "PUT" ? this.push.register(device, Date.now(), caller) : this.push.remove(device, caller);
         return status(changed ? 204 : 403);

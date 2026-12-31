@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { runInNewContext } from "node:vm";
 import { delivery } from "../scripts/push.ts";
 
 const device = {endpoint:"https://web.push.apple.com/synthetic", keys:{auth:"x".repeat(22),p256dh:"y".repeat(87)}};
@@ -221,4 +223,29 @@ test("moving a work block preserves deadline pushes for other devices",async()=>
   assert.equal(sent.length,2);
   assert.equal(sent[0],sent[1]);
   db.close();
+});
+test("a reminder at the deadline itself is sent once, on time or shortly after",async()=>{
+  const deadline = Date.parse("2027-01-04T10:00:00.000Z");
+  const task = {id:"a",title:"Synthetic",nextStep:null,plannedAt:null,dueAt:new Date(deadline).toISOString(),
+    remindBefore:[0],done:false,event:false,revision:1,moves:0};
+  for (const late of [0,45_000]) {
+    const db = new DatabaseSync(":memory:"), sent:{tag:string;ttl:number}[] = [];
+    const push = delivery(db,async(_,body,ttl)=>{ sent.push({tag:JSON.parse(body).tag,ttl}); });
+    push.register({endpoint:"https://web.push.apple.com/a",keys:{auth:"A".repeat(22),p256dh:"A".repeat(87)}},deadline-60_000);
+    for (const minute of [-1,0,1,2,3,4,5,6]) await push.tick([task],deadline+late+minute*60_000);
+    assert.deepEqual(sent.map(s=>JSON.parse(s.tag).at(-1)),[0]);
+    assert.ok(sent[0].ttl>0 && sent[0].ttl<=300);
+    db.close();
+  }
+});
+test("the alert text fits the kind of alert",()=>{
+  let push = (_:unknown)=>{}, text = "";
+  const self = {addEventListener:(name:string,handler:typeof push)=>{ if (name==="push") push = handler; },
+    registration:{showNotification:(_:string,{body}:{body:string})=>{ text = body; }}};
+  runInNewContext(readFileSync(new URL("../scripts/worker.js",import.meta.url),"utf8"),{self,version:"test",digests:{}}); // The build adds these two.
+  const show = (tag:string)=>{ push({data:{json:()=>({tag})},waitUntil(){}}); return text; };
+  const at = "2027-01-04T10:00:00.000Z";
+  assert.match(show(JSON.stringify(["deadline","a",at,0])),/deadline is now/);
+  assert.match(show(JSON.stringify(["deadline","a",at,60])),/approaching/);
+  assert.match(show("check-in:2027-01-04 Morning"),/check-in/);
 });
