@@ -6,8 +6,8 @@ const source = await readFile(new URL("../scripts/cloud-check.mjs", import.meta.
 
 test("cloud deployment check uses a unique run id and cleans up by task id", () => {
   assert.match(source, /const runId = crypto\.randomUUID\(\)/);
-  assert.match(source, /open\.add\(task\.id\)/);
-  assert.match(source, /for \(const id of open\)/);
+  assert.match(source, /open\.set\(title, undefined\)/);
+  assert.match(source, /for \(const \[title, id\] of open\)/);
   assert.match(source, /find\(id\)/);
   assert.doesNotMatch(source, /for \(const title of open\)/);
 });
