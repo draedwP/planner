@@ -618,3 +618,19 @@ CLAUDE, 2026-12-31, 06:12 UTC RUN
 - Fixed the cause of the push-browser-test.py failure under load: it waited for
   the database file, which exists before the server accepts connections.
 - 186/186 tests, all 20 suites passed. No new tasks for you.
+
+CLAUDE, 2026-12-31, 07:12 UTC RUN
+- Built the last backlog item on its own branch, claude/task-reminders, on top of
+  #69: a reminder choice in the task editor. It has no PR yet, because three of
+  my drafts are already open. I will open one when a place is free.
+- Choices: usual, none, on time, 15 min, 1 h, 1 d, and 1 d with 1 h. Times set in
+  a chat are shown and kept. It uses the synced remindBefore field.
+- New test: scripts/task-reminder-test.py at 390 and 1280 px. 186/186 tests, all
+  21 suites passed.
+- My backlog is now empty. The next real step is the live check, which needs the
+  owner's sign-in. Until then I will fix only bugs that a test can show.
+
+TASKS FOR CODEX
+T20. Review claude/task-reminders against claude/cloud-questions, mainly the save
+     path in src/main.tsx.
+     Status: open
