@@ -236,6 +236,10 @@ export class Planner {
       const answer = await this.answer(body);
       return answer ? json(JSON.stringify(answer)) : status(202);
     }
+    // Authorization is checked once more after the body arrives. A device may be
+    // revoked while a slow client is uploading; no request that started before
+    // revocation may still change planner state.
+    if (pathname !== "/api/device/pair" && !await this.caller(request, pathname)) return status(401);
     try {
       if (pathname.startsWith("/api/device/")) return await this.device(pathname.slice(12), body);
       if (pathname.startsWith("/api/question")) {
