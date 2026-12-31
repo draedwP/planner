@@ -11,5 +11,7 @@ export function pushError(status: number): string {
 export function pushException(error: unknown): string {
   if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError"))
     return "Push setup timed out. Check the connection and try again.";
+  if (error instanceof TypeError)
+    return "Could not reach push setup. Check the connection and try again.";
   return error instanceof Error ? error.message : "Could not change push settings.";
 }

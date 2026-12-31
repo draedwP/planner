@@ -15,6 +15,7 @@ test("push setup distinguishes credentials, configuration and outages", () => {
 
 test("push setup turns timeout exceptions into retry guidance", () => {
   assert.equal(pushException(new DOMException("late", "AbortError")), "Push setup timed out. Check the connection and try again.");
+  assert.equal(pushException(new TypeError("Failed to fetch")), "Could not reach push setup. Check the connection and try again.");
   assert.equal(pushException(new Error("server unavailable")), "server unavailable");
   assert.equal(pushException("offline"), "Could not change push settings.");
 });
