@@ -17,6 +17,17 @@ def rows():
         return json.load(response)["rows"]
 
 
+def add(title):
+    """Save a task the way a chat does, while the app is closed."""
+    headers = {"Authorization": "Bearer " + KEY}
+    with urllib.request.urlopen(urllib.request.Request(URL + "/api/tasks", headers=headers)) as response:
+        data = json.load(response)
+    row = {"id": title, "title": title, "nextStep": None, "revision": 1, "plannedAt": None, "dueAt": None,
+           "done": False, "moves": 0, "event": False}
+    body = json.dumps({"version": data["version"], "rows": data["rows"] + [row]}).encode()
+    urllib.request.urlopen(urllib.request.Request(URL + "/api/tasks", body, headers, method="PUT")).close()
+
+
 def opened(browser, width):
     page = browser.new_context(viewport={"width": width, "height": 844}).new_page()
     page.set_default_timeout(5000)
@@ -67,13 +78,35 @@ try:
             press(device, "Create code on this device")
             device.get_by_text("Only the owner key", exact=False).wait_for()
 
-            # A paired device stays signed in after a reload and after auto-sync stops.
+            # A paired device stays signed in and shows changes made elsewhere as soon as it opens.
+            title = "Synthetic change %d" % other
+            add(title)
             device.reload()
+            device.get_by_text(title).first.wait_for()
             sync_panel(device)
             assert device.locator("[name=access]").input_value() == token
-            press(device, "Auto-sync this session")
+
+            # Stopping auto-sync is remembered on this device until it is started again.
             press(device, "Stop auto-sync")
+            device.get_by_text("Auto-sync stopped", exact=False).wait_for()
             assert device.locator("[name=access]").input_value() == token
+            device.reload()
+            sync_panel(device)
+            device.wait_for_timeout(500)
+            assert device.get_by_role("button", name="Stop auto-sync").count() == 0
+            press(device, "Auto-sync this device")
+            device.get_by_role("button", name="Stop auto-sync").wait_for()
+            device.reload()
+            sync_panel(device)
+            press(device, "Stop auto-sync")
+            device.get_by_text("Auto-sync stopped", exact=False).wait_for()
+
+            # The owner key is never stored, so that device still starts signed out.
+            owner.reload()
+            sync_panel(owner)
+            assert owner.locator("[name=access]").input_value() == ""
+            assert owner.get_by_role("button", name="Stop auto-sync").count() == 0
+            owner.locator("[name=access]").fill(KEY)
             synced(device)
 
             press(owner, "Manage paired devices")
@@ -88,7 +121,7 @@ try:
             assert device.locator("[name=access]").input_value() == ""
             assert token not in device.evaluate("JSON.stringify(localStorage)")
             print("Pairing, staying signed in, revoking and forgetting passed at", other, "px")
-        assert rows() == []
+        assert [row["title"] for row in rows()] == ["Synthetic change 390", "Synthetic change 1280"]
         browser.close()
 finally:
     server.kill()

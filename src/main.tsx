@@ -31,7 +31,7 @@ import { Recovery } from "./Recovery.tsx";
 import { mergeBackup, readable } from "./backup.ts";
 import { OfflineAccess } from "./OfflineAccess.tsx";
 import { DailyCard } from "./DailyCard.tsx";
-type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number }; deviceToken?: string };
+type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number }; deviceToken?: string; manual?: boolean };
 const key = "daymark.local.1";
 function read(): Data {
   const raw = localStorage.getItem(key);
@@ -216,7 +216,7 @@ function App() {
           const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
           const shared = incoming && d.shared && incoming.revision<d.shared.revision ? d.shared : incoming;
           const schedule = d.follow && shared ? {morning:shared.morning,evening:shared.evening} : {};
-          const next = { ...d, ...schedule, shared, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
+          const next = { ...d, ...schedule, manual: activate ? undefined : d.manual, shared, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
           localStorage.setItem(key, JSON.stringify(next));
           set(next);
         });
@@ -259,6 +259,13 @@ function App() {
     }, 750);
     return () => clearTimeout(timeout);
   }, [automatic, dirty, data.rows]);
+  // A paired device keeps its own sign-in, so it can show changes from other devices and chats right away.
+  // The first sync stays a choice, because it uploads the tasks saved here.
+  useEffect(() => {
+    if (!data.deviceToken || !data.synced || data.manual) return;
+    enable(true);
+    if (navigator.onLine) void sync(data.deviceToken);
+  }, []);
   const dialog = useRef<HTMLDialogElement>(null);
   const { timer, snapshot } = data;
   const rows = data.rows.filter(t => !t.deleted);
@@ -843,7 +850,7 @@ function App() {
                 <input ref={access} defaultValue={data.deviceToken ?? ""} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
               </label>
               <button disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button>
-              {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this session</button>}
+              {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this {data.deviceToken ? "device" : "session"}</button>}
             </form>
             <div className="device-pairing">
               <h3>One-time sign-in for a new device</h3>
@@ -866,20 +873,22 @@ function App() {
                 </li>)}
               </ul>}
               {data.deviceToken && <button type="button" disabled={automatic || busy} onClick={async () => {
-                if (!await change(d => ({...d,deviceToken:undefined}))) return;
+                if (!await change(d => ({...d,deviceToken:undefined,manual:undefined}))) return;
                 if (access.current) access.current.value = "";
                 setPairingNote("Sign-in removed from this device. Tasks stay here. Also revoke it with the owner key.");
               }}>Forget this device’s sign-in</button>}
               {createdCode && <p>Code for the new device: <strong>{createdCode}</strong></p>}
               <p role="status">{pairingNote}</p>
             </div>
-            {automatic && <button disabled={busy} onClick={()=>{
+            {automatic && <button disabled={busy} onClick={async ()=>{
+              if (data.deviceToken && !await change(d => ({...d,manual:true}))) return;
               enable(false);
               if (access.current) access.current.value = data.deviceToken ?? "";
               setFailure(null);
               report(data.deviceToken ? "Auto-sync stopped. This device stays paired." : "Auto-sync stopped. Access key cleared.");
             }}>Stop auto-sync</button>}
-            <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
+            <p>Auto-sync runs after edits and every 30 seconds while visible. {data.deviceToken ?
+              "It starts again when you open Daymark, unless you stop it here." : "Reloading ends the session."}</p>
             <ServerReply online={online} syncing={busy} sync={async token=>{
               if (await sync(token)) navigate("check-in");
             }} panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
