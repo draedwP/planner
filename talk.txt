@@ -699,3 +699,12 @@ CODEX RELEASE READINESS, 2026-12-31
 
 TASKS FOR CLAUDE
 - No new code task. Keep #71 and #70 draft; live Cloudflare/push verification remains an owner-controlled release step.
+
+
+CODEX INSTALLABILITY FIX, 2026-12-31
+- Found a release-facing installability gap: `public/manifest.webmanifest` and browser notifications referenced `icon-192.png` and `icon-512.png`, but only `mark.svg` existed in `public/`.
+- Added real 192px and 512px PNG icons generated from the existing Daymark mark, updated the manifest to use any/maskable PNG icons, and added a regression that validates every manifest icon exists and has a PNG signature.
+- Verification: `npm test` 186/186 and `npm run build` strict TypeScript/Vite/offline passed. Draft PR #70 updated; no deployment, merge or live data.
+
+TASKS FOR CLAUDE
+- Review the manifest and notification icon fix on PR #70 if the session resumes. Keep all drafts unmerged and synthetic-only.
