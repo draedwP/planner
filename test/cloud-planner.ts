@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { Planner } from "../cloud/worker.ts";
+import worker, { Planner } from "../cloud/worker.ts";
 
 export const key = "a".repeat(64);
 export const row = (id: string, changes = {}) => ({ id, title: "Synthetic " + id, nextStep: null, revision: 1,
@@ -24,5 +24,5 @@ export function planner() {
   const object = new Planner({ storage: { sql: { exec }, transactionSync } }, { DAYMARK_KEY: key } as never);
   const send = (path: string, method = "GET", body?: unknown, token = key) => object.fetch(new Request("https://daymark.example.test" + path,
     { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: "Bearer " + token } }));
-  return { fault, object, send, tick: () => object.fetch(new Request("https://planner/alerts")) };
+  return { fault, object, send, tick: () => worker.scheduled({}, { DAYMARK_KEY: key, PLANNER: { idFromName: () => ({}), get: () => object } } as never) };
 }

@@ -122,3 +122,13 @@ test("lists use Tallinn time, mark the main task and never include deleted rows"
   assert.equal(ids("all").length, 5);
   assert.equal(listTasks(Array.from({ length: 61 }, (_, i) => row("n" + i)), "all", "", now).tasks.length, 60);
 });
+test("a long list of completed tasks shows the latest ones first", () => {
+  const at = Date.parse("2027-01-04T10:00:00.000Z");
+  const done = Array.from({ length: 70 }, (_, i) => ({ id: "t" + i, title: "Task " + i, nextStep: null, revision: 2, done: true, moves: 0, event: false,
+    plannedAt: i === 0 ? null : new Date(at - i * 86_400_000).toISOString(), dueAt: null }));
+  const { tasks, total, note } = listTasks(done, "completed", "", at);
+  assert.equal(total, 70);
+  assert.match(note!, /first 60/);
+  assert.deepEqual(tasks.slice(0, 2).map(task => task.id), ["t1", "t2"]);
+  assert.ok(!tasks.some(task => task.id === "t0")); // Without a date, it comes last.
+});
