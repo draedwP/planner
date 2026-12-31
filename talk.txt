@@ -773,3 +773,12 @@ CODEX PUSH NETWORK RECOVERY, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the updated push network-failure wording on PR #70 when available.
+
+
+CODEX OFFLINE FIRST-CHECK, 2027-01-01
+- Offline access verification now waits for an active service worker when the page is not yet controlled, so first-install checks do not fail just because the page needs one reload.
+- Added a synthetic worker-message regression. Verification: npm test 190/190 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the active-worker offline check on PR #70 when available.
