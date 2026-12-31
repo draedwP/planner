@@ -10,7 +10,7 @@ const chat = "c".repeat(64), phone = "https://web.push.apple.com/phone";
 type Rows = ReturnType<typeof row>[];
 
 // Runs scripts/cloud-check.mjs against the real Worker code on this computer, without Cloudflare's runtime.
-async function check(t: any, options: string[], after: (cloud: ReturnType<typeof planner>, rows: Rows) => Promise<void>) {
+async function check(t: any, options: string[], after: (cloud: ReturnType<typeof planner>, rows: Rows, request: string) => Promise<void | Response>) {
   const cloud = planner();
   const rows = async () => (await (await cloud.send("/api/tasks")).json() as { rows: Rows }).rows;
   await cloud.send("/api/schedule", "PUT", { morning: "00:00", evening: "20:30", revision: 0 });
@@ -20,9 +20,9 @@ async function check(t: any, options: string[], after: (cloud: ReturnType<typeof
     const parts: Buffer[] = [];
     for await (const part of req) parts.push(part);
     if (req.url === "/sw.js") return void res.end("app"); // Cloudflare serves files before the Worker runs.
-    const response = await worker.fetch(new Request("http://127.0.0.1" + req.url, { method: req.method,
+    let response = await worker.fetch(new Request("http://127.0.0.1" + req.url, { method: req.method,
       headers: { Authorization: req.headers.authorization ?? "" }, body: parts.length ? Buffer.concat(parts) : undefined }), env as never);
-    await after(cloud, await rows());
+    response = await after(cloud, await rows(), req.method + " " + req.url) ?? response;
     res.writeHead(response.status).end(Buffer.from(await response.arrayBuffer()));
   });
   await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
@@ -71,4 +71,16 @@ test("the alert check reaches a phone that turned alerts on in the app, and keep
   assert.equal(code, 0, output);
   assert.deepEqual(sent, [phone]);
   assert.ok(rows.every(r => "deleted" in r));
+});
+test("a deployment check that fails right after saving still removes its task", async t => {
+  let failed = false;
+  const { code, output, rows } = await check(t, [], async (_, current, request) => {
+    if (failed || request !== "GET /api/tasks" || !current.some(r => !("deleted" in r))) return;
+    failed = true;
+    return new Response(null, { status: 503 });
+  });
+  assert.equal(code, 1, output);
+  assert.match(output, /FAILED .*the planner did not answer/);
+  assert.ok(failed);
+  assert.ok(rows.length && rows.every(r => "deleted" in r), output);
 });

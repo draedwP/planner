@@ -39,11 +39,13 @@ try {
   const key = await secret("DAYMARK_KEY"), chat = await secret("DAYMARK_CHAT_KEY");
   const planner = async () => {
     const response = await send("/api/tasks", key);
+    if (response.status !== 401) expect(response.status, 200, "the planner did not answer normally");
     expect(response.status, 200, "DAYMARK_KEY was not accepted. Check that both keys are saved and not swapped");
     return response.json();
   };
   const tool = async (name, args) => {
     const response = await send("/mcp", chat, "POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+    if (response.status !== 401) expect(response.status, 200, "the chat address did not answer normally");
     expect(response.status, 200, "DAYMARK_CHAT_KEY was not accepted");
     const { result } = await response.json();
     if (result.isError) throw Error(step + ": " + result.content[0].text);
