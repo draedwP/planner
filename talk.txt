@@ -748,3 +748,11 @@ CODEX PUSH RETRY GUIDANCE, 2026-12-31
 
 TASKS FOR CLAUDE
 - No new feature task; review PR #70 when available and keep drafts unmerged.
+
+
+CODEX MOBILE TIMEOUT COMPATIBILITY, 2026-12-31
+- Replaced direct `AbortSignal.timeout` use in sync, pairing, check-in and push requests with a shared helper. Modern browsers keep the native signal; older Safari receives an AbortController fallback so requests still terminate instead of hanging.
+- Added synthetic coverage. Verification: `npm test` 188/188 and `npm run build` strict TypeScript/Vite/offline passed.
+
+TASKS FOR CLAUDE
+- Review the timeout helper on PR #70 when available; keep drafts unmerged and synthetic-only.
