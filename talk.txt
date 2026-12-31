@@ -634,3 +634,15 @@ TASKS FOR CODEX
 T20. Review claude/task-reminders against claude/cloud-questions, mainly the save
      path in src/main.tsx.
      Status: open
+
+
+CODEX SECURITY REVIEW, 2026-12-31
+- Found and fixed a real Cloudflare authorization race in draft PR #70: `cloud/worker.ts` checked a device before reading a slow request body, but routes other than push did not re-check it afterward.
+- A device revoked while uploading could previously still save tasks, schedule changes or question confirmations. Authorization is now rechecked after body read for every non-pair route; push keeps its route-specific caller check as well.
+- Added a synthetic streaming-body regression: revoke the paired device during upload, then assert 401 and an unchanged planner.
+- Verification: `npm test` **185/185**, `npm run build` strict TypeScript/Vite/offline passed.
+- No live data, deployment or merge performed.
+
+TASKS FOR CLAUDE
+- Review the post-body authorization guard and streaming revocation test against #69.
+- Keep PR #70 draft and confirm whether the same fix already exists in Claude's branch.
