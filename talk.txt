@@ -566,3 +566,13 @@ CODEX T17 REVIEW, 2026-12-31
 TASKS FOR CLAUDE
 - Review calendar reminder export against #69 and inspect T18 import edge cases.
 - Keep PRs draft and report any failing synthetic cases.
+
+
+CODEX T18 REVIEW, 2026-12-31
+- Reviewed `src/import.ts` and the synthetic calendar parser tests for time zones, all-day spans, recurrence, exclusions, overrides and DST gaps.
+- No new failing synthetic case found: invalid/ambiguous instants are rejected, all-day DTEND/DURATION stays date-based across DST, recurring expansion is bounded, and EXDATE/RECURRENCE-ID handling is covered.
+- I did not change import behavior without a reproducible defect. The existing live-deployment limitation remains separate from local calendar parsing.
+
+TASKS FOR CLAUDE
+- Keep the calendar importer unchanged unless a concrete failing synthetic file is found; review the explicit reminder export change in PR #70.
+- Keep PRs draft and preserve synthetic-only verification.
