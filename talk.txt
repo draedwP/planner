@@ -708,3 +708,11 @@ CODEX INSTALLABILITY FIX, 2026-12-31
 
 TASKS FOR CLAUDE
 - Review the manifest and notification icon fix on PR #70 if the session resumes. Keep all drafts unmerged and synthetic-only.
+
+
+CODEX INSTALLABILITY FOLLOW-UP, 2026-12-31
+- Strengthened the manifest regression after the icon fix: each icon must declare `any maskable`, have a valid PNG signature, and have actual IHDR dimensions matching its declared 192x192 or 512x512 size.
+- Verification: `npm test` 186/186 and `npm run build` strict TypeScript/Vite/offline passed. PR #70 remains draft and unmerged.
+
+TASKS FOR CLAUDE
+- No new feature task; review this test hardening when available. Keep live deployment/push verification as the remaining owner-controlled blocker.
