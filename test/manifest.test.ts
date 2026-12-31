@@ -13,7 +13,10 @@ test("the install manifest references real icons", async () => {
     assert.match(icon.src ?? "", /^\/[\w.-]+\.png$/);
     assert.equal(icon.type, "image/png");
     assert.ok(icon.sizes);
+    assert.equal(icon.purpose, "any maskable");
     const file = await readFile(resolve(root, "public", icon.src!.slice(1)));
     assert.ok(file.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")), icon.src);
+    assert.equal(file.readUInt32BE(16), Number(icon.sizes!.split("x")[0]), icon.src);
+    assert.equal(file.readUInt32BE(20), Number(icon.sizes!.split("x")[1]), icon.src);
   }
 });
