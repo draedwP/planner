@@ -25,6 +25,19 @@ test("a deadline becomes one UTC event with alarms 24 hours, 1 hour and 15 minut
     "END:VEVENT", "END:VCALENDAR", "",
   ].join("\r\n"));
 });
+test("a task's own reminder choices replace the calendar defaults", () => {
+  const entry = { ...task(), remindBefore: [0, 120] };
+  const result = deadlineCalendar([entry], now);
+  assert.match(result, /TRIGGER:PT0M/);
+  assert.match(result, /TRIGGER:-PT2H/);
+  assert.doesNotMatch(result, /TRIGGER:-PT24H/);
+  assert.doesNotMatch(result, /TRIGGER:-PT1H/);
+  assert.doesNotMatch(result, /TRIGGER:-PT15M/);
+});
+test("an empty reminder choice exports no calendar alarms", () => {
+  const result = deadlineCalendar([{ ...task(), remindBefore: [] }], now);
+  assert.doesNotMatch(result, /BEGIN:VALARM/);
+});
 test("only future deadlines of unfinished tasks are exported", () => {
   const rows = [
     task({ id: "done", done: true }), task({ id: "none", dueAt: null, plannedAt: "2027-01-13T08:00:00.000Z" }),
