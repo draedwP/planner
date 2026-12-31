@@ -152,3 +152,26 @@ test("bad subscriptions and the internal schedule address are refused", async ()
   assert.equal((await worker.fetch(new Request("https://daymark.example.test/alerts", { headers: { Authorization: "Bearer " + key } }), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://daymark.example.test/api/push"), env)).status, 401);
 });
+test("a device revoked while it is sending changes nothing", async () => {
+  const { object, send } = planner();
+  const { code } = await (await send("/api/device/invite", "POST", {})).json() as { code: string };
+  const lost = await (await send("/api/device/pair", "POST", { code })).json() as { token: string; id: string };
+  const slow = [["PUT", "/api/tasks", { version: 0, rows: [row("a")] }], ["PUT", "/api/schedule", { morning: "07:00", evening: "21:00", revision: 0 }],
+    ["POST", "/api/question/status", {}], ["PUT", "/api/question", {}]].map(([method, path, value]) => {
+    let finish = () => {};
+    const body = new ReadableStream({ start(stream) {
+      finish = () => { stream.enqueue(new TextEncoder().encode(JSON.stringify(value))); stream.close(); };
+    } });
+    const answer = object.fetch(new Request("https://daymark.example.test" + path,
+      { method: method as string, body, duplex: "half", headers: { Authorization: "Bearer " + lost.token } } as RequestInit));
+    return { path, answer, finish };
+  });
+  await new Promise(done => setTimeout(done, 20)); // Every request has passed the first check.
+  assert.equal((await send("/api/device/revoke", "POST", { id: lost.id })).status, 204);
+  for (const { path, answer, finish } of slow) {
+    finish();
+    assert.equal((await answer).status, 401, path as string);
+  }
+  const { version, shared } = await (await send("/api/tasks")).json() as { version: number; shared: { revision: number } };
+  assert.deepEqual([version, shared.revision], [0, 0]);
+});

@@ -213,8 +213,9 @@ export class Planner {
       await this.alerts();
       return status(204);
     }
-    const chat = pathname === "/mcp"; // The Worker has already checked the chat key.
-    if (!chat && pathname !== "/api/device/pair" && !await this.caller(request, pathname)) return status(401);
+    const chat = pathname === "/mcp";
+    const open = chat || pathname === "/api/device/pair"; // The Worker has already checked the chat key.
+    if (!open && !await this.caller(request, pathname)) return status(401);
     if (!(chat ? ["POST"] : methods[pathname]).includes(request.method)) return status(405);
     if (pathname === "/api/device/list")
       return json(JSON.stringify({ devices: this.sql.exec("SELECT id,label,created_at,revoked_at FROM device_tokens ORDER BY created_at DESC").toArray() }));
@@ -233,6 +234,8 @@ export class Planner {
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > max) return status(413);
     const body = new TextDecoder().decode(bytes);
+    const caller = open ? "" : await this.caller(request, pathname);
+    if (caller === undefined) return status(401); // Revoked while sending.
     if (chat) {
       const answer = await this.answer(body);
       return answer ? json(JSON.stringify(answer)) : status(202);
@@ -244,8 +247,7 @@ export class Planner {
         return this.storage.transactionSync(() => this.question(pathname, request.method, body));
       }
       if (pathname === "/api/push") {
-        const device = JSON.parse(body), caller = await this.caller(request, pathname);
-        if (!caller) return status(401); // Revoked while sending.
+        const device = JSON.parse(body);
         if (request.method === "PUT" && !this.pushKeys()) return status(409); // The browser must fetch the key first.
         const changed = request.method === "PUT" ? this.push.register(device, Date.now(), caller) : this.push.remove(device, caller);
         return status(changed ? 204 : 403);
