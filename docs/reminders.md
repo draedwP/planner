@@ -35,6 +35,13 @@ The panel in src/ReminderPanel.tsx reads tasks and manual events. It excludes im
 snapshots, follows local check-in times and hides already answered check-ins.
 The service worker handles notification clicks. Permission is requested only on a user tap.
 
+## Reminders for one task
+
+In the task editor open **Area, estimate and reminders** and choose when to be reminded, or no advance
+reminders. Claude can also set other times, which the editor keeps. The choice syncs to all devices.
+It counts from the deadline, or from the planned start if there is no deadline. Start reminders appear
+only while Daymark is open. An overdue notice still appears after a missed deadline.
+
 ## Delivery model
 
 Without Web Push nothing is delivered while Daymark is closed or suspended. Missed

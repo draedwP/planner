@@ -34,7 +34,7 @@ with sync_playwright() as pw:
             if move:
                 page.locator("[name=plan]").fill("2020-01-01T10:00")
                 page.locator("[name=due]").fill("2035-01-01T10:00")
-            click("Area and estimate")
+            click("Area, estimate and reminders")
             page.locator("[name=area]").fill("Example area")
             page.locator("[name=estimate]").fill("35")
             click("Save")
