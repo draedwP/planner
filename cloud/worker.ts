@@ -131,7 +131,6 @@ export class Planner {
     return row && { publicKey: String(row.public), privateKey: String(row.private), contact: String(row.contact) };
   }
   async alerts() {
-    if (!this.sql.exec("SELECT 1 FROM devices LIMIT 1").toArray().length) return;
     const now = () => ({ rows: checked(JSON.parse(this.read().rows)), now: Date.now() });
     const { rows, now: time } = now();
     await this.push.tick(rows, time, now);
