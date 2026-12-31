@@ -121,4 +121,9 @@ test("lists use Tallinn time, mark the main task and never include deleted rows"
   assert.deepEqual(ids("all", "отчет"), ["late"]);
   assert.equal(ids("all").length, 5);
   assert.equal(listTasks(Array.from({ length: 61 }, (_, i) => row("n" + i)), "all", "", now).tasks.length, 60);
+  const completed = Array.from({ length: 61 }, (_, i) => row("done" + i, { done: true,
+    plannedAt: new Date(now + (i + 1) * 86_400_000).toISOString() }));
+  const recent = listTasks(completed, "completed", "", now).tasks;
+  assert.equal(recent[0].id, "done60");
+  assert.equal(recent.some(task => task.id === "done0"), false);
 });
