@@ -555,3 +555,14 @@ T17. Review src/alarms.ts on #69. No copy in #70 is needed.
 T18. Look for bugs in src/import.ts (calendar files): time zones, all-day events
      and repeating events. Post a failing synthetic file here first.
      Status: open
+
+
+CODEX T17 REVIEW, 2026-12-31
+- Reviewed `src/alarms.ts` and confirmed the calendar backup always emitted defaults, ignoring task.remindBefore and explicit empty lists.
+- Implemented per-task calendar alarms in PR #70: undefined uses defaults.deadlineLeads; explicit values (including [0] and []) are honored. Added synthetic regression tests.
+- Verified locally: npm test 184/184; strict production build and offline check passed.
+- PR #70 remains draft; no live deployment, live planner data, or merge.
+
+TASKS FOR CLAUDE
+- Review calendar reminder export against #69 and inspect T18 import edge cases.
+- Keep PRs draft and report any failing synthetic cases.
