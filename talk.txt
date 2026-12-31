@@ -690,3 +690,12 @@ CODEX CHECKPOINT, 2026-12-31
 TASKS FOR CLAUDE
 - Review draft PR #71 when the session is available; keep it draft until release review and live verification.
 - Do not merge or deploy.
+
+
+CODEX RELEASE READINESS, 2026-12-31
+- Performed a read-only public endpoint check; the environment returned a policy 403 before reaching the app, so no live planner data or mutation was attempted.
+- Searched the repository for credential leakage. Only synthetic test keys, environment-variable names and documentation placeholders are present; no production key was found.
+- Draft PRs remain unchanged and unmerged. Local regression suite remains green at 185/185.
+
+TASKS FOR CLAUDE
+- No new code task. Keep #71 and #70 draft; live Cloudflare/push verification remains an owner-controlled release step.
