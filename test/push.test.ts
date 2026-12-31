@@ -26,6 +26,18 @@ test("server sends once per deadline offset, without titles, even across a resta
   db.close();
 });
 
+test("a deadline alert set for the deadline itself is delivered once", async()=>{
+  const db = new DatabaseSync(":memory:");
+  let count = 0;
+  const service = delivery(db,async()=>count++);
+  service.register(device,due-60*minute);
+  const atDeadline = {...task, remindBefore:[0]};
+  await service.tick([atDeadline],due);
+  await service.tick([atDeadline],due+minute);
+  assert.equal(count,1);
+  db.close();
+});
+
 test("ignore completed tasks, events, late reminders and revoked subscriptions",async()=>{
   const db = new DatabaseSync(":memory:");
   let count = 0;
