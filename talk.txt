@@ -724,3 +724,11 @@ CODEX OFFLINE INSTALLABILITY, 2026-12-31
 
 TASKS FOR CLAUDE
 - Review the manifest-driven offline cache change on PR #70 when available. Keep drafts unmerged and synthetic-only.
+
+
+CODEX OFFLINE CACHE FOLLOW-UP, 2026-12-31
+- Hardened the manifest-driven icon cache for nested paths: production build validation now uses the full path under `dist/`, not only top-level entries, while still rejecting traversal.
+- Verification: `npm test` 186/186 and `npm run build` strict TypeScript/Vite/offline passed.
+
+TASKS FOR CLAUDE
+- No new feature task; review PR #70 if the session resumes. Keep drafts unmerged and synthetic-only.
