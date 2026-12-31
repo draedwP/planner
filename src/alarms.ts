@@ -1,8 +1,10 @@
 import type { Entry } from "./plan.ts";
+import { defaults } from "./reminders/schedule.ts";
 import { checked } from "./sync.ts";
 
 // An iCalendar file whose alarms the calendar app shows even when Daymark is closed or offline.
-const alarms = ["-PT24H", "-PT1H", "-PT15M"]; // Hours, not days, so a clock change cannot shift them.
+// Hours, not days, so a clock change cannot shift them.
+const trigger = (minutes: number) => !minutes ? "PT0M" : minutes % 60 ? "-PT" + minutes + "M" : "-PT" + minutes / 60 + "H";
 
 const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, "\uFFFD"); // Unpaired halves only.
 
@@ -54,8 +56,8 @@ export function deadlineCalendar(rows: readonly Entry[], now: number): string {
       "SUMMARY:" + text,
       "CLASS:PRIVATE",
       "TRANSP:TRANSPARENT",
-      ...alarms.flatMap((trigger) => [
-        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:" + trigger, "DESCRIPTION:" + text, "END:VALARM",
+      ...(task.remindBefore ?? defaults.deadlineLeads).flatMap((minutes) => [
+        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:" + trigger(minutes), "DESCRIPTION:" + text, "END:VALARM",
       ]),
       "END:VEVENT",
     );
