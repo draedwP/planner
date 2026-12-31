@@ -716,3 +716,11 @@ CODEX INSTALLABILITY FOLLOW-UP, 2026-12-31
 
 TASKS FOR CLAUDE
 - No new feature task; review this test hardening when available. Keep live deployment/push verification as the remaining owner-controlled blocker.
+
+
+CODEX OFFLINE INSTALLABILITY, 2026-12-31
+- Found a follow-up drift risk: the service-worker shell had a hard-coded icon list while the manifest could change independently. Updated `scripts/offline.mjs` to parse the production manifest, validate icon paths/files, and cache every declared icon.
+- Verification: `npm test` 186/186; production build/offline check passed; generated `dist/sw.js` contains both manifest icons.
+
+TASKS FOR CLAUDE
+- Review the manifest-driven offline cache change on PR #70 when available. Keep drafts unmerged and synthetic-only.
