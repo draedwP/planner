@@ -732,3 +732,11 @@ CODEX OFFLINE CACHE FOLLOW-UP, 2026-12-31
 
 TASKS FOR CLAUDE
 - No new feature task; review PR #70 if the session resumes. Keep drafts unmerged and synthetic-only.
+
+
+CODEX PUSH ERROR RECOVERY, 2026-12-31
+- Added `src/push-error.ts` and wired it into the push settings UI. Users now see distinct recovery guidance for invalid keys (401), forbidden devices (403), unavailable setup (404), unconfigured push (503), and temporary 5xx outages.
+- Added synthetic unit coverage. Verification: `npm test` 187/187 and `npm run build` strict TypeScript/Vite/offline passed.
+
+TASKS FOR CLAUDE
+- Review the push error wording on PR #70 when available; keep drafts unmerged and synthetic-only.
