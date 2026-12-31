@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { pushError } from "./push-error.ts";
+import { pushError, pushException } from "./push-error.ts";
 import { timeoutSignal } from "./timeout.ts";
 
 export function PushSettings({access}: {access:RefObject<HTMLInputElement | null>}) {
@@ -60,7 +60,7 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
         report(checkIns ? "Registered for deadlines and daily check-ins." :
           "Registered for synced deadline alerts on this device.");
       }
-    } catch (e) { report(e instanceof Error ? e.message : "Could not change notifications."); }
+    } catch (e) { report(pushException(e)); }
     finally { setBusy(false); }
   }
   return <details>

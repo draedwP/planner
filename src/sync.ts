@@ -1,6 +1,5 @@
 import { validateDetails, validateRemoval, type Entry } from "./plan.ts";
 import { dayKey } from "./calendar.ts";
-import { timeoutSignal } from "./timeout.ts";
 
 export type SharedTimes = { morning:string; evening:string; revision:number };
 
@@ -15,7 +14,7 @@ export function checkedTimes(value:unknown):SharedTimes {
 
 export async function publishTimes(token:string, times:SharedTimes) {
   const response = await fetch("/api/schedule",{
-    method:"PUT", redirect:"error", cache:"no-store", signal:timeoutSignal(6000),
+    method:"PUT", redirect:"error", cache:"no-store", signal:AbortSignal.timeout(6000),
     headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
     body:JSON.stringify(checkedTimes(times)),
   });
@@ -143,7 +142,7 @@ export async function exchange(token: string, base: Entry[], local: Entry[],
     const response = await fetch("/api/tasks", {
       method: body ? "PUT" : "GET", body, redirect: "error", cache: "no-store",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      signal: timeoutSignal(6000),
+      signal: AbortSignal.timeout(6000),
     }).catch(() => retry("Cannot reach the server. Local edits kept."));
     if (response.status === 409) retry("Another device saved changes. Retry sync.");
     if ([408,500,502,503,504].includes(response.status))

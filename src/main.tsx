@@ -74,7 +74,6 @@ import { coach } from "./coach/coach.ts";
 import { PushSettings } from "./PushSettings.tsx";
 import { DeadlineExport } from "./DeadlineExport.tsx";
 import { ReminderPanel } from "./ReminderPanel.tsx";
-import { timeoutSignal } from "./timeout.ts";
 function reminderRows() { return read().rows; }
 function App() {
   const [data, set] = useState(read),
@@ -124,7 +123,7 @@ function App() {
     try {
       const response = await fetch("/api/device/invite", {
         method:"POST", headers:{Authorization:"Bearer "+token}, redirect:"error", cache:"no-store",
-        signal:timeoutSignal(6000),
+        signal:AbortSignal.timeout(6000),
       });
       if (!response.ok) throw Error(response.status===401 ? "Only the owner key can create sign-in codes." : "Could not create a sign-in code.");
       const result = await response.json();
@@ -140,7 +139,7 @@ function App() {
       const response = await fetch("/api/device/pair", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({code,label:deviceLabel.trim() || "New device"}),
-        redirect:"error", cache:"no-store", signal:timeoutSignal(6000),
+        redirect:"error", cache:"no-store", signal:AbortSignal.timeout(6000),
       });
       if (!response.ok) throw Error(response.status===401 ? "This code is invalid, expired or already used." : "Could not pair this device.");
       const result = await response.json();
@@ -154,7 +153,7 @@ function App() {
     const token = access.current?.value;
     if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
     try {
-      const response = await fetch("/api/device/list", {headers:{Authorization:"Bearer "+token},redirect:"error",cache:"no-store",signal:timeoutSignal(6000)});
+      const response = await fetch("/api/device/list", {headers:{Authorization:"Bearer "+token},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});
       if (!response.ok) throw Error("Only the owner device can manage paired devices.");
       const result = await response.json();
       if (!Array.isArray(result.devices)) throw Error("The server returned an invalid device list.");
@@ -166,7 +165,7 @@ function App() {
     const token = access.current?.value;
     if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
     try {
-      const response = await fetch("/api/device/revoke", {method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),redirect:"error",cache:"no-store",signal:timeoutSignal(6000)});
+      const response = await fetch("/api/device/revoke", {method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});
       if (!response.ok) throw Error("Could not revoke this device.");
       setDevices(current=>current.map(device=>device.id===id ? {...device,revoked_at:Date.now()} : device));
       setPairingNote("Device access revoked.");
