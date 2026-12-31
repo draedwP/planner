@@ -10,6 +10,17 @@ for (const size of [180, 192, 512]) {
   writeFileSync("dist/" + name, icon.render().asPng());
   files.push(name);
 }
+// Keep every install icon in the offline shell. This prevents a future manifest
+// change from producing an installable app whose icon disappears offline.
+const manifest = JSON.parse(readFileSync("dist/manifest.webmanifest", "utf8"));
+for (const source of manifest.icons?.map(icon => icon.src) ?? []) {
+  if (typeof source !== "string" || !source.startsWith("/") || source.includes(".."))
+    throw Error("Invalid manifest icon path");
+  const file = source.slice(1);
+  if (!file || !readdirSync("dist", { withFileTypes: true }).some(entry => entry.isFile() && entry.name === file))
+    throw Error("Manifest icon is missing from the production build: " + source);
+  if (!files.includes(file)) files.push(file);
+}
 for (const name of readdirSync("dist/assets").sort()) {
   if (/^index-[\w-]+\.(js|css)$/.test(name)) files.push("assets/" + name);
 }
