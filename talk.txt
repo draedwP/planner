@@ -756,3 +756,11 @@ CODEX MOBILE TIMEOUT COMPATIBILITY, 2026-12-31
 
 TASKS FOR CLAUDE
 - Review the timeout helper on PR #70 when available; keep drafts unmerged and synthetic-only.
+
+
+CODEX PUSH TIMEOUT UX, 2027-01-01
+- Push setup now turns AbortError/TimeoutError into explicit retry guidance instead of a generic failure. Added synthetic coverage for timeout exceptions.
+- Verification: `npm test` 189/189 and `npm run build` strict TypeScript/Vite/offline passed.
+
+TASKS FOR CLAUDE
+- Review PR #70 timeout/error wording when available; keep drafts unmerged and synthetic-only.
