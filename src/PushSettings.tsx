@@ -1,4 +1,5 @@
 import { useState, type RefObject } from "react";
+import { pushError } from "./push-error.ts";
 
 export function PushSettings({access}: {access:RefObject<HTMLInputElement | null>}) {
   const [checkIns, include] = useState(false);
@@ -14,8 +15,7 @@ export function PushSettings({access}: {access:RefObject<HTMLInputElement | null
       headers:{ Authorization:"Bearer " + token, "Content-Type":"application/json" },
       redirect:"error", cache:"no-store", signal:AbortSignal.timeout(8000)
     });
-    if (!result.ok) throw Error(result.status===503 ? "Push is not configured on this server." :
-      "Check your key and private server.");
+    if (!result.ok) throw Error(pushError(result.status));
     return result;
   }
   async function action(mode:"check"|"enable"|"disable") {
