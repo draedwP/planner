@@ -70,6 +70,17 @@ test("a due deadline alerts a closed device once, signed and without the title",
       key: { kty: "EC", crv: "P-256", x: point.subarray(1, 33).toString("base64url"), y: point.subarray(33).toString("base64url") } }) }, Buffer.from(signature, "base64url")));
   }
 });
+test("the scheduled Cloudflare alert route runs without a paired-device table", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
+  const calls = network(t as never, () => 201), { send, object } = planner(), phone = browser("scheduled");
+  await send("/api/push");
+  await send("/api/push", "PUT", phone.subscription);
+  await send("/api/tasks", "PUT", { version: 0, rows: [row("scheduled", { dueAt: new Date(now + 60 * 60_000).toISOString() })] });
+  const env = { DAYMARK_KEY: key, PLANNER: { idFromName: () => ({}), get: () => ({ fetch: (request: Request) => object.fetch(request) }) } } as never;
+  t.mock.timers.setTime(now);
+  await worker.scheduled({}, env);
+  assert.equal(calls.length, 1);
+});
 test("a failed alert is retried, and a device that is gone is forgotten", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
   let status = 500;
