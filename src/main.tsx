@@ -18,8 +18,10 @@ import {
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
 import { deadlineTarget } from "./reminders/target.ts";
-import { remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
+import { reminderText, remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
 import "./style.css";
+
+const reminderChoices = [[], [0], [15], [60], [1440], [1440, 60]]; // Minutes before.
 
 import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
 import { exchange, reconcile, publishTimes, type SharedTimes } from "./sync.ts";
@@ -969,6 +971,7 @@ function App() {
                   nextStep: field("step") || null,
                   area: field("area") || undefined,
                   estimateMinutes: field("estimate") ? Number(field("estimate")) : undefined,
+                  remindBefore: field("remind") ? JSON.parse(field("remind")) : undefined,
                   plannedAt: instant("plan"),
                   dueAt: instant("due"),
                 }, Number(field("repeat")), Number(field("count")));
@@ -1027,14 +1030,22 @@ function App() {
               </label>
             )}
             {!edit.event && (
-              <details className="task-fields" open={!!(edit.area || edit.estimateMinutes)}>
-                <summary>Area and estimate</summary>
+              <details className="task-fields" open={!!(edit.area || edit.estimateMinutes || edit.remindBefore)}>
+                <summary>Area, estimate and reminders</summary>
                 <label>Area
                   <input name="area" maxLength={60} defaultValue={edit.area ?? ""} placeholder="Study, home, work…" />
                 </label>
                 <label>Estimate in minutes
                   <input name="estimate" type="number" inputMode="numeric" min="1" step="1"
                     defaultValue={edit.estimateMinutes ?? ""} />
+                </label>
+                <label>Reminders before the deadline, or before the start without one
+                  <select name="remind" defaultValue={edit.remindBefore ? JSON.stringify(edit.remindBefore) : ""}>
+                    <option value="">Usual reminders</option>
+                    {/* A chat can set other times. Keep them as a choice. */}
+                    {[...new Set([...reminderChoices, ...edit.remindBefore ? [edit.remindBefore] : []].map(leads => JSON.stringify(leads)))]
+                      .map(value => <option key={value} value={value}>{reminderText(JSON.parse(value))}</option>)}
+                  </select>
                 </label>
               </details>
             )}

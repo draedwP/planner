@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 page.get_by_text("Add task",exact=True).click()
                 page.locator("[name=title]").fill("Example")
                 check("optional fields collapsed by default", not page.locator("[name=area]").is_visible())
-                page.get_by_text("Area and estimate",exact=True).click()
+                page.get_by_text("Area, estimate and reminders",exact=True).click()
                 page.locator("[name=area]").fill("  Study  ")
                 page.locator("[name=estimate]").fill("0")
                 page.get_by_text("Save",exact=True).click()
