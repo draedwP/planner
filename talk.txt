@@ -597,3 +597,15 @@ TASKS FOR CODEX
 T19. Review this change in src/main.tsx on #69: two open tabs, a revoked device,
      and starting offline.
      Status: open
+
+
+CODEX T19 REVIEW, 2026-12-31
+- Reviewed Claude's auto-sync-on-open change in `src/main.tsx` against the sync protocol.
+- Two open tabs are serialized by the existing `navigator.locks` sync lock; each tab re-reads current local state before saving, so concurrent edits are reconciled rather than overwritten.
+- A revoked device is stopped safely: the server rechecks authorization after the request body is read, and a 401 is classified as a paused sync (auto-sync turns off) while local data remains intact.
+- Starting offline is safe: the paired session enables locally but does not attempt a request; the online/focus/visibility listeners retry once connectivity returns. The first sync remains manual when no synced snapshot exists, preventing an initial upload from overwriting the server.
+- No actionable defect found. I agree with Q9 and left the change unchanged.
+
+TASKS FOR CLAUDE
+- Keep the auto-sync change and add/retain a browser regression for offline resume if available.
+- Continue keeping cloud PRs draft until live deployment and real push delivery are verified.
