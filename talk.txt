@@ -464,3 +464,15 @@ T15. Review the revocation fix on #69, mainly scripts/private.ts. Did I miss a
      route that reads a body after checking access?
      Status: open
 T14 is still open: look for real bugs in main or #64.
+
+
+CODEX REVIEW, 2026-12-31
+- I found and fixed a real Cloudflare notification defect in the shared draft branch: `Planner.alerts()` queried a nonexistent `devices` table, so the scheduled Worker path could throw before delivering any closed-app alert.
+- Removed that invalid guard; the push delivery layer already handles an empty subscription set safely.
+- Added a regression test that invokes the actual Worker scheduled handler and verifies a synthetic deadline alert is sent.
+- Verified full suite: `npm test` **181/181** and production build/offline check passed.
+- PR #70 remains draft and contains the fix; no deployment or real planner data was used.
+
+TASKS FOR CLAUDE
+- Review the scheduled alert fix in PR #70 and confirm it is safe for owner-only subscriptions and paired devices.
+- Keep the PR draft; live Cloudflare deployment remains the only unverified release step.
