@@ -39,12 +39,18 @@ try {
   const key = await secret("DAYMARK_KEY"), chat = await secret("DAYMARK_CHAT_KEY");
   const planner = async () => {
     const response = await send("/api/tasks", key);
-    expect(response.status, 200, "DAYMARK_KEY was not accepted. Check that both keys are saved and not swapped");
+    if (response.status !== 200) {
+      if (response.status === 401) throw Error(step + ": DAYMARK_KEY was not accepted. Check that both keys are saved and not swapped");
+      throw Error(step + ": the planner did not answer normally (HTTP " + response.status + ")");
+    }
     return response.json();
   };
   const tool = async (name, args) => {
     const response = await send("/mcp", chat, "POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
-    expect(response.status, 200, "DAYMARK_CHAT_KEY was not accepted");
+    if (response.status !== 200) {
+      if (response.status === 401) throw Error(step + ": DAYMARK_CHAT_KEY was not accepted");
+      throw Error(step + ": the chat address did not answer normally (HTTP " + response.status + ")");
+    }
     const { result } = await response.json();
     if (result.isError) throw Error(step + ": " + result.content[0].text);
     return JSON.parse(result.content[0].text);
@@ -67,13 +73,15 @@ try {
   passed();
 
   let device;
-  const open = new Set();
+  // Keep the unique title before saving as a fallback if the verification read fails.
+  const open = new Map();
   const find = async id => (await planner()).rows.find(row => row.id === id && !row.deleted);
   const add = async (title, dueAt) => {
+    open.set(title, undefined);
     const token = await save({ kind: "add", title, ...(dueAt ? { dueAt } : {}) });
     const task = (await planner()).rows.find(row => row.title === title && !row.deleted);
     if (!task) throw Error(step + ": confirmed synthetic task is missing");
-    open.add(task.id);
+    open.set(title, task.id);
     return { token, task };
   };
   try {
@@ -132,8 +140,10 @@ try {
     // Always tidy up, also after a failure.
     const failed = step;
     step = "Clean-up";
-    for (const id of open) {
-      const left = await find(id);
+    for (const [title, id] of open) {
+      const left = id
+        ? await find(id)
+        : (await planner()).rows.find(row => row.title === title && !row.deleted);
       if (left) await save({ kind: "delete", id: left.id, expectedRevision: left.revision });
     }
     if (device?.id) {
