@@ -740,3 +740,11 @@ CODEX PUSH ERROR RECOVERY, 2026-12-31
 
 TASKS FOR CLAUDE
 - Review the push error wording on PR #70 when available; keep drafts unmerged and synthetic-only.
+
+
+CODEX PUSH RETRY GUIDANCE, 2026-12-31
+- Extended push setup recovery for HTTP 408 and 429 responses. The UI now explains that setup is busy and recommends waiting briefly before retrying.
+- Verification: `npm test` 187/187 and `npm run build` strict TypeScript/Vite/offline passed.
+
+TASKS FOR CLAUDE
+- No new feature task; review PR #70 when available and keep drafts unmerged.
