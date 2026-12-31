@@ -128,6 +128,28 @@ test("revoking one device stops only its alerts", async t => {
   await tick();
   assert.deepEqual(calls.map(c => c.url).sort(), [names[1], names[2]].map(b => b.subscription.endpoint).sort());
 });
+test("a device revoked while uploading cannot save the request body", async () => {
+  const { send, object } = planner();
+  const invite = await (await send("/api/device/invite", "POST", {})).json() as { code: string };
+  const paired = await (await send("/api/device/pair", "POST", { code: invite.code })).json() as { token: string; id: string };
+  let pulled = false;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (pulled) return;
+      pulled = true;
+      assert.equal((await send("/api/device/revoke", "POST", { id: paired.id })).status, 204);
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({ version: 0, rows: [row("late")] })));
+      controller.close();
+    },
+  });
+  const request = new Request("https://daymark.example.test/api/tasks", {
+    method: "PUT", body, duplex: "half", headers: {
+      Authorization: "Bearer " + paired.token, "Content-Type": "application/json",
+    },
+  } as RequestInit);
+  assert.equal((await object.fetch(request)).status, 401);
+  assert.deepEqual((await (await send("/api/tasks")).json() as { rows: unknown[] }).rows, []);
+});
 test("a paired device cannot switch off or take over another device's alerts", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: now - 60_000 });
   const calls = network(t as never, () => 201), { send, tick } = planner();
