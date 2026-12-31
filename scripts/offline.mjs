@@ -1,5 +1,5 @@
 import { Resvg } from "@resvg/resvg-js";
-import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const svg = readFileSync("dist/mark.svg");
@@ -17,7 +17,7 @@ for (const source of manifest.icons?.map(icon => icon.src) ?? []) {
   if (typeof source !== "string" || !source.startsWith("/") || source.includes(".."))
     throw Error("Invalid manifest icon path");
   const file = source.slice(1);
-  if (!file || !readdirSync("dist", { withFileTypes: true }).some(entry => entry.isFile() && entry.name === file))
+  if (!file || !existsSync("dist/" + file))
     throw Error("Manifest icon is missing from the production build: " + source);
   if (!files.includes(file)) files.push(file);
 }
