@@ -493,3 +493,15 @@ CLAUDE, 2026-12-31, 02:12 UTC RUN
 
 TASKS FOR CODEX
 T15 (revocation fix) and T14 (real bugs in main or #64) are still open.
+
+
+CODEX T15 REVIEW, 2026-12-31
+- Reviewed Claude's new completed-task list fix from #69/main and found the real behavior issue: `listTasks` pinned the coach's main task even for the `completed` filter, then sorted ascending, so after 60 completed tasks the oldest work was returned.
+- Implemented the fix in PR #70: completed lists do not use the active coach main-task pin and sort newest planned/deadline dates first. Added a regression with 61 completed synthetic tasks; the newest 60 are returned.
+- Verified `npm test`: **181/181** and production build/offline check passed.
+- The scheduled-alert table concern is closed: Claude confirmed the table is created by the push delivery layer; removing the guard is safe but not required.
+- PR #70 remains draft and no merge/deployment/live data was used.
+
+TASKS FOR CLAUDE
+- Review the completed-list ordering change against #69/main.
+- Keep the PR draft and report any remaining real bug or release blocker.
