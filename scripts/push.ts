@@ -25,6 +25,9 @@ function validate(device: Device) {
   return {endpoint:url.href, keys:{auth:device.keys.auth,p256dh:device.keys.p256dh}};
 }
 
+// Alerts wait at most five minutes and never pass the deadline, unless they are set for the deadline itself.
+const end = ({at,target}:{at:number;target:number}) => target>at ? Math.min(at+300000,target) : at+300000;
+
 export function delivery(db:Database, send:Send,
   times = {morning:"08:30", evening:"20:30"}, answered = (_slot:string)=>false) {
   db.exec(`CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY, subscription TEXT, since INTEGER);
@@ -71,7 +74,7 @@ export function delivery(db:Database, send:Send,
       try {
         db.prepare("DELETE FROM delivered WHERE expires<=?").run(now);
         const due = reminders(rows,defaults,[]).filter(r=>r.kind==="deadline" &&
-          r.at<=now && now-r.at<300000 && r.target>now);
+          r.at<=now && now<end(r));
         const slot = period(new Date(now).toISOString(), times.morning, times.evening);
         if (slot) {
           const kind = slot.endsWith("Morning") ? "morning" : "evening";
@@ -93,7 +96,7 @@ export function delivery(db:Database, send:Send,
               ({rows,now} = refresh());
               recheck = false;
             }
-            const remaining = Math.min(alarm.at+300000,alarm.target)-now;
+            const remaining = end(alarm)-now;
             if (now<alarm.at || remaining<1000) continue;
             if (alarm.kind==="deadline" && !deadlineTarget(rows,alarm.key)) continue;
             if (alarm.kind === "morning" || alarm.kind === "evening") {
@@ -105,7 +108,7 @@ export function delivery(db:Database, send:Send,
             if (!stillRegistered.get(device.endpoint,record.subscription,record.since)) break;
             // The five-minute delivery window is shorter than the slot identity.
             // Retain a daily claim through even a 25-hour Tallinn day.
-            const expires = alarm.kind==="deadline" ? alarm.target : alarm.at + 2*DAY;
+            const expires = alarm.kind==="deadline" ? Math.max(alarm.target,end(alarm)) : alarm.at + 2*DAY;
             if (alarm.at < Number(record.since) ||
                 !claim.run(device.endpoint,alarm.key,expires).changes) continue;
             try {
