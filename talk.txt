@@ -890,3 +890,11 @@ CODEX PREVENT DUPLICATE PAIRING, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review pairing request concurrency handling on PR #70 when available.
+
+CODEX PAIRED DEVICE MANAGEMENT SERIALIZATION, 2027-01-01
+- Extended the pairing request lock to paired-device list and revoke actions. While one owner-side device-management request is pending, create/pair/manage/revoke controls stay disabled; each request clears the lock in finally on success, validation failure, timeout or network failure.
+- Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the paired-device list/revoke concurrency guard on PR #70 when available; keep drafts unmerged and synthetic-only.
