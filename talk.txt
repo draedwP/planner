@@ -881,3 +881,12 @@ CODEX EXPIRE PAIRING CODE, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review pairing-code lifecycle behavior on PR #70 when available.
+
+
+CODEX PREVENT DUPLICATE PAIRING, 2027-01-01
+- One-time pairing and code-generation buttons now lock while a request is in flight, preventing duplicate submissions and misleading already-used-code errors.
+- Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review pairing request concurrency handling on PR #70 when available.
