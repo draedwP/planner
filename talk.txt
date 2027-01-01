@@ -836,3 +836,12 @@ CODEX PAIRING NETWORK RECOVERY, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review request-error.ts and pairing changes on PR #70 when available.
+
+
+CODEX SHARED SCHEDULE NETWORK RECOVERY, 2027-01-01
+- Publishing shared morning/evening check-in times now uses safe timeout/network classification, preserving local times and giving retry guidance on transport failures.
+- Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the shared schedule recovery change on PR #70 when available.
