@@ -872,3 +872,12 @@ CODEX CLEAR PAIRING CODE, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review one-time code lifecycle on PR #70 when available.
+
+
+CODEX EXPIRE PAIRING CODE, 2027-01-01
+- The owner-side one-time sign-in code now auto-clears from the UI after its 10-minute validity window, matching the server and reducing accidental exposure.
+- Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review pairing-code lifecycle behavior on PR #70 when available.
