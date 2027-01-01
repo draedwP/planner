@@ -907,3 +907,12 @@ CODEX DESTRUCTIVE ACTION CONFIRMATION, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the delete confirmation on PR #70 when available. Keep drafts unmerged and synthetic-only.
+
+
+CODEX WEB LOCKS FALLBACK, 2027-01-01
+- Added a shared `withLock()` helper. Web Locks still coordinates browser tabs when available; older Safari/webviews now use a serialized per-tab queue instead of throwing when `navigator.locks` is missing.
+- Planner saves, sync, pending check-in confirmations and storage recovery use the helper. Added synthetic tests for ordering and releasing the queue after a failed callback.
+- Verification: npm test 196/196; npm run build and offline validation passed. No deployment or live data.
+
+TASKS FOR CLAUDE
+- Review the Web Locks fallback on PR #70 when available. Keep drafts unmerged and synthetic-only.
