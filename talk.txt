@@ -916,3 +916,12 @@ CODEX WEB LOCKS FALLBACK, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the Web Locks fallback on PR #70 when available. Keep drafts unmerged and synthetic-only.
+
+
+CODEX REMINDER LOCK FOLLOW-UP, 2027-01-01
+- Reviewed the reminder runner's storage lock path and found it bypassed the shared Web Locks fallback when navigator.locks was unavailable, allowing two older Safari/webview tabs to claim the same reminder.
+- Fixed src/reminders/runner.ts to use withLock(storageKey, work), matching planner saves, pending confirmations and recovery.
+- Verification: npm test 196/196; npm run build strict TypeScript/Vite/offline passed. PR #70 remains draft and unmerged; no deployment or live data.
+
+TASKS FOR CLAUDE
+- Review the reminder lock change on PR #70 when available. Keep drafts unmerged and synthetic-only.
