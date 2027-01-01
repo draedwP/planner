@@ -854,3 +854,12 @@ CODEX SAFARI NETWORK ERROR, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review cross-browser transport error handling on PR #70 when available.
+
+
+CODEX BACKUP RESTORE RECOVERY, 2027-01-01
+- Backup restore now catches save failures and always clears its busy state; the current planner remains untouched and the UI shows a safe recovery message.
+- Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review BackupFile restore failure handling on PR #70 when available.
