@@ -809,3 +809,12 @@ CODEX CLOUD CLEANUP SAFETY, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the best-effort cleanup behavior on PR #70 when available.
+
+
+CODEX OFFLINE NO-NAVIGATOR FALLBACK, 2027-01-01
+- Offline verification now handles SSR and restricted webviews without a global navigator, returning the same explicit unsupported-browser message.
+- Added a synthetic regression. Verification: npm test 192/192 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the no-navigator fallback on PR #70 when available.
