@@ -7,6 +7,8 @@ test("private planner requests distinguish transport failures from server valida
     "The request timed out. Check the connection and try again.");
   assert.equal(requestException(new TypeError("Failed to fetch"), "fallback"),
     "Could not reach the private planner. Check the connection and try again.");
+  assert.equal(requestException(Object.assign(new Error("offline"), {name:"NetworkError"}), "fallback"),
+    "Could not reach the private planner. Check the connection and try again.");
   assert.equal(requestException(new Error("This code is invalid"), "fallback"), "This code is invalid");
   assert.equal(requestException(undefined, "fallback"), "fallback");
 });

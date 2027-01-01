@@ -7,6 +7,8 @@ test("question bridge gives actionable timeout and network recovery", () => {
     "The question service timed out. Check the connection and try again.");
   assert.equal(questionException(new TypeError("Failed to fetch"), "fallback"),
     "Could not reach the question service. Check the connection and try again.");
+  assert.equal(questionException(Object.assign(new Error("offline"), {name:"NetworkError"}), "fallback"),
+    "Could not reach the question service. Check the connection and try again.");
   assert.equal(questionException(new Error("Check the reply"), "fallback"), "Check the reply");
   assert.equal(questionException("offline", "fallback"), "fallback");
 });
