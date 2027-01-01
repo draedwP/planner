@@ -3,6 +3,7 @@ import { browserChannel, permission, type Permission } from "./browser.ts";
 import { coach } from "../coach/coach.ts";
 import { checkInSlot, toMessages, type Channel } from "./channel.ts";
 import { MINUTE, overdueTasks, type Settings } from "./schedule.ts";
+import { withLock } from "../lock.ts";
 import {
   alerts, collect, configure, dismiss, parseState, snooze, upcoming,
   type Alert, type SnoozeMinutes, type State,
@@ -32,9 +33,9 @@ function browserStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 async function browserLock(work: () => void) {
-  const locks = globalThis.navigator?.locks;
-  if (locks) await locks.request(storageKey, work);
-  else work(); // Notification tags still replace a duplicate from another tab.
+  // Use the same Web Locks fallback as planner saves and recovery. Without it,
+  // older Safari/webviews can let two tabs claim the same reminder at once.
+  await withLock(storageKey, work);
 }
 
 export function createReminders({
