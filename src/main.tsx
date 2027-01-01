@@ -74,6 +74,8 @@ import { coach } from "./coach/coach.ts";
 import { PushSettings } from "./PushSettings.tsx";
 import { DeadlineExport } from "./DeadlineExport.tsx";
 import { ReminderPanel } from "./ReminderPanel.tsx";
+import { timeoutSignal } from "./timeout.ts";
+import { requestException } from "./request-error.ts";
 function reminderRows() { return read().rows; }
 function App() {
   const [data, set] = useState(read),
@@ -123,14 +125,14 @@ function App() {
     try {
       const response = await fetch("/api/device/invite", {
         method:"POST", headers:{Authorization:"Bearer "+token}, redirect:"error", cache:"no-store",
-        signal:AbortSignal.timeout(6000),
+        signal:timeoutSignal(6000),
       });
       if (!response.ok) throw Error(response.status===401 ? "Only the owner key can create sign-in codes." : "Could not create a sign-in code.");
       const result = await response.json();
       if (typeof result.code !== "string") throw Error("The server returned an invalid sign-in code.");
       showCode(result.code);
       setPairingNote("Use this code once on the new device. It expires in 10 minutes.");
-    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not create a sign-in code."); }
+    } catch (error) { setPairingNote(requestException(error, "Could not create a sign-in code.")); }
   }
   async function pairDevice() {
     const code = pairingCode.trim().toUpperCase();
@@ -139,7 +141,7 @@ function App() {
       const response = await fetch("/api/device/pair", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({code,label:deviceLabel.trim() || "New device"}),
-        redirect:"error", cache:"no-store", signal:AbortSignal.timeout(6000),
+        redirect:"error", cache:"no-store", signal:timeoutSignal(6000),
       });
       if (!response.ok) throw Error(response.status===401 ? "This code is invalid, expired or already used." : "Could not pair this device.");
       const result = await response.json();
@@ -147,29 +149,29 @@ function App() {
       if (!await change(d => ({...d,deviceToken:result.token}))) throw Error("Could not save this device token locally.");
       if (access.current) access.current.value = result.token;
       setPairingNote("This device is paired. Sync to load your private planner.");
-    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not pair this device."); }
+    } catch (error) { setPairingNote(requestException(error, "Could not pair this device.")); }
   }
   async function loadDevices() {
     const token = access.current?.value;
     if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
     try {
-      const response = await fetch("/api/device/list", {headers:{Authorization:"Bearer "+token},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});
+      const response = await fetch("/api/device/list", {headers:{Authorization:"Bearer "+token},redirect:"error",cache:"no-store",signal:timeoutSignal(6000)});
       if (!response.ok) throw Error("Only the owner device can manage paired devices.");
       const result = await response.json();
       if (!Array.isArray(result.devices)) throw Error("The server returned an invalid device list.");
       setDevices(result.devices);
       setPairingNote("Paired devices refreshed.");
-    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not load paired devices."); }
+    } catch (error) { setPairingNote(requestException(error, "Could not load paired devices.")); }
   }
   async function revokeDevice(id:string) {
     const token = access.current?.value;
     if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
     try {
-      const response = await fetch("/api/device/revoke", {method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});
+      const response = await fetch("/api/device/revoke", {method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),redirect:"error",cache:"no-store",signal:timeoutSignal(6000)});
       if (!response.ok) throw Error("Could not revoke this device.");
       setDevices(current=>current.map(device=>device.id===id ? {...device,revoked_at:Date.now()} : device));
       setPairingNote("Device access revoked.");
-    } catch (error) { setPairingNote(error instanceof Error ? error.message : "Could not revoke this device."); }
+    } catch (error) { setPairingNote(requestException(error, "Could not revoke this device.")); }
   }
   async function shareTimes() {
     const token = access.current?.value;
@@ -470,637 +472,22 @@ function App() {
           {t.title}
           {taskDetails(t) && <small>{taskDetails(t)}</small>}
           {t.nextStep && <small>{t.nextStep}</small>}
-          {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
-          {t.dueAt && <small className="due">Due {stamp(t.dueAt)}</small>}
-        </button>
-      </article>
-    );
-  }
-  const tabs = [
-    ["Today", Sun],
-    ["Tasks", ListChecks],
-    ["Calendar", CalendarDays],
-  ] as const;
-  return (
-    <>
-      <header>
-        <strong>
-          <img src="/mark.svg" width="32" alt="" />
-          Daymark
-        </strong>
-        <nav>
-          {tabs.map(([name, Icon]) => (
-            <button
-              key={name}
-              aria-current={page === name ? "page" : undefined}
-              onClick={() => go(name)}
-            >
-              <Icon size={18} />
-              {name}
-            </button>
-          ))}
-        </nav>
-        <button
-          className="primary"
-          onClick={() =>
-            open(blank(false, page === "Calendar" ? toUtc(day, "09:00") : null))
-          }
-        >
-          <Plus size={19} />
-          Add task
-        </button>
-      </header>
-      <main>
-        <div className="bar">
-          <div>
-            <small>
-              {display(today, {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              })}{" "}
-              ¬∑ Tallinn
-            </small>
-            <h1 id="today-title" tabIndex={-1}>{page}</h1>
-          </div>
-          {timer && page !== "Today" && (
-            <button onClick={() => go("Today")}>
-              {left ? countdown : "Time up"}
-            </button>
-          )}
-        </div>
-        {!edit && error && <p role="alert">{error}</p>}
-        {!edit && deleted.length > 0 && <div className="undo" role="status">
-          <span>{deleted.length > 1 ? "Deleted " + deleted.length + " items" : "Deleted ‚Äú" + deleted[0].title + "‚Äù"}</span>
-          <button onClick={undo}>Undo</button>
-          <button aria-label="Dismiss undo" onClick={() => offerUndo([])}><X size={17} /></button>
-        </div>}
-        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>answeredSlot(read())}/>
-        {page === "Today" && (
-          <div className="grid">
-            <div>
-              <section className="hero">
-                <b>{timer ? "Focus session" : "Main task"}</b>
-                {main ? (
-                  <>
-                    <div className="title">
-                      {check(main)}
-                      <button className="entry" onClick={() => open(main)}>
-                        {main.title}
-                      </button>
-                    </div>
-                    <p>
-                      {suggestions.main?.task.id === main.id
-                        ? suggestions.main.step || suggestions.main.why
-                        : main.nextStep}
-                    </p>
-                    {taskDetails(main) && <small className="task-details">{taskDetails(main)}</small>}
-                    {main.plannedAt && (
-                      <small>Planned {stamp(main.plannedAt)}</small>
-                    )}
-                    <div className="actions">
-                      {timer ? (
-                        <>
-                          <strong role="timer">
-                            {left ? countdown : "Time up"}
-                          </strong>
-                          <button onClick={() => focus(0)}>
-                            {left ? "Stop" : "Dismiss"}
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button className="primary" onClick={() => focus(5)}>
-                            <Play size={16} />
-                            Start 5 min
-                          </button>
-                          <button onClick={() => focus(25)}>
-                            Focus 25 min
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <h2>What‚Äôs worth starting today?</h2>
-                    <button className="primary" onClick={() => open(blank())}>
-                      <Plus size={18} />
-                      Add a task
-                    </button>
-                  </>
-                )}
-              </section>
-              <div className="bar">
-                <h3>Up next</h3>
-                <button onClick={() => go("Tasks")}>
-                  All tasks <ChevronRight size={16} />
-                </button>
-              </div>
-              {picks
-                .filter((t) => t !== main)
-                .slice(0, 2)
-                .map(row)}
-              {picks.length < 2 && <small>Room for another task</small>}
-            </div>
-            <aside>
-              {outdated && <section id="old-check-in" tabIndex={-1}>
-                <p role="status">That check-in is no longer active. Review Today for your current plan.</p>
-                <button onClick={()=>setQuestionTag("")}>Close check-in reminder</button>
-              </section>}
-              {main && slot && answeredSlot(data,slot) !== slot && (
-                <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
-                  openServer={data.synced ? ()=>{
-                    const panel = replyPanel.current;
-                    const parent = panel?.parentElement?.closest("details");
-                    if (!panel || !parent) return;
-                    parent.open = panel.open = true;
-                    const target = access.current?.value ? panel.querySelector("summary") : access.current;
-                    target?.focus();
-                    target?.scrollIntoView({block:"center"});
-                  } : undefined}
-                  submit={changeRequest => change(d => {
-                    if (answeredSlot(d,slot) === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
-                      throw Error("This check-in has closed.");
-                    const current = d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
-                    if (!current || current.id !== changeRequest.id || JSON.stringify(current) !== JSON.stringify(main))
-                      throw Error("Your main task changed. Refresh and review it again.");
-                    return {
-                      ...d, answered: slot, rows: answer(d.rows, changeRequest),
-                      timer: changeRequest.kind === "complete" && d.timer?.id === changeRequest.id ? null : d.timer,
-                    };
-                  })}/>
-              )}
-              {slot && answeredSlot(data,slot) === slot && <p role="status">{data.confirmed?.includes(slot)
-                ? "Check-in confirmed on the server" : "Check-in saved on this device"}</p>}
-              <section id="deadline-card" tabIndex={-1}>
-                {alertTag && <div id="alerted-deadline">
-                  <b>Deadline reminder</b>
-                  {alerted ? <button className="entry" onClick={()=>open(alerted)}>
-                    <span>{alerted.title}</span>
-                    <small className="due">{stamp(alerted.dueAt!)}</small>
-                  </button> : <p role="status">This deadline changed or is no longer open.</p>}
-                  {data.synced && <>
-                    <p role="status">{!online ? "Offline. Showing the saved copy." :
-                      busy ? "Checking deadlines‚Ä¶" :
-                      failure ? "Sync failed. Check your connection and private sync key, then retry." :
-                      "Showing this device‚Äôs copy. Sync to check other devices and upload local edits."}</p>
-                    <button disabled={busy || !online} onClick={()=>{
-                      const input = access.current;
-                      if (!input) return;
-                      if (input.value && input.checkValidity()) {
-                        void sync(input.value);
-                        return;
-                      }
-                      const panel = input.closest("details");
-                      if (panel) panel.open = true;
-                      input.focus();
-                      input.reportValidity();
-                    }}>Sync this reminder</button>
-                  </>}
-                  <button onClick={()=>rememberAlert("")}>Close reminder</button>
-                </div>}
-                {(!alerted || alerted.id !== deadline?.id) && <>
-                <b className="due">
-                  <Flag size={16} />
-                  Next deadline
-                </b>
-                {deadline ? (
-                  <button className="entry" onClick={() => open(deadline)}>
-                    {deadline.title}
-                    <small className="due">
-                      {Date.parse(deadline.dueAt!) < now ? "Overdue ¬∑ " : ""}
-                      {stamp(deadline.dueAt!)}
-                    </small>
-                  </button>
-                ) : (
-                  <p>No upcoming deadlines</p>
-                )}
-                </>}
-                {overdue.length > 0 && (
-                  <details>
-                    <summary className="due">
-                      Overdue ({overdue.length})
-                    </summary>
-                    {overdue.map(row)}
-                  </details>
-                )}
-              </section>
-              <section>
-                <b>Today‚Äôs events</b>
-                {calendar
-                  .filter(
-                    (t) =>
-                      t.event && occursOn(t, today),
-                  )
-                  .sort(order)
-                  .map(block)}
-                <button
-                  onClick={() => open(blank(true, toUtc(today, "12:00")))}
-                >
-                  <Plus size={16} />
-                  Add event
-                </button>
-              </section>
-            </aside>
-          </div>
-        )}
-        {page === "Tasks" && (
-          <>
-            <h3>Open</h3>
-            {rows.filter((t) => !t.event && !t.done).map(row)}
-            {!rows.some((t) => !t.event && !t.done) && <p>No open tasks</p>}
-            <h3>Completed</h3>
-            {rows.filter((t) => t.done).map(row)}
-          </>
-        )}
-        {page === "Calendar" && (
-          <>
-            <div className="bar">
-              <button
-                aria-label="Previous day"
-                onClick={() => select(addDays(day, -1))}
-              >
-                <ChevronLeft />
-              </button>
-              <button onClick={() => select("")}>
-                {display(day, { month: "long", year: "numeric" })} ¬∑ Today
-              </button>
-              <button
-                aria-label="Next day"
-                onClick={() => select(addDays(day, 1))}
-              >
-                <ChevronRight />
-              </button>
-            </div>
-            <div className="week">
-              {weekDays(day).map((d) => (
-                <div key={d} className={day === d ? "selected" : ""}>
-                  <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
-                    {display(d, { weekday: "short", day: "numeric" })}
-                  </button>
-                  {rows.filter(t => !t.event && !t.done && t.dueAt && dayKey(t.dueAt) === d)
-                    .sort((a,b) => a.dueAt!.localeCompare(b.dueAt!))
-                    .map(t => <button key={"due:" + t.id} className="block deadline" onClick={() => open(t)}>
-                      <small>Due {timeKey(t.dueAt!)}</small>{t.title}
-                    </button>)}
-                  {calendar
-                    .filter((t) => occursOn(t, d))
-                    .sort(order)
-                    .map(block)}
-                </div>
-              ))}
-            </div>
-            <button onClick={() => open(blank(true, toUtc(day, "12:00")))}>
-              <Plus size={16} />
-              Fixed event ¬∑ {display(day)}
-            </button>
-            <DeadlineExport rows={rows} now={now}/>
-            <details>
-              <summary>Import calendar (.ics) ¬∑ {snapshot?.events.length ?? 0} events</summary>
-              <p>Local snapshot of all-day events and timed starts. Import again to refresh.
-                Daily and weekly repeats without a fixed count show up to six months ahead.
-                Monthly and yearly repeats and unclear times are skipped. Up to 2,000 repeat dates per file.</p>
-              {snapshot?.importedAt && <p>Imported {stamp(snapshot.importedAt)}. Later changes in your calendar are not included.</p>}
-              <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
-                onChange={async e => {
-                  const input = e.currentTarget;
-                  const file = input.files?.[0];
-                  if (!file) return;
-                  input.value = "";
-                  input.disabled = true;
-                  stage(null);
-                  warn("");
-                  try {
-                    if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
-                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID(), importedAt: new Date().toISOString() });
-                  } catch (error) {
-                    warn(error instanceof Error ? error.message : "Cannot read calendar.");
-                  } finally {
-                    input.disabled = false;
-                  }
-                }} />
-              {preview && <>
-                <p role="status">{preview.events.length} events ¬∑ {preview.skipped} skipped.
-                  This replaces only imported events.{preview.skipped > 0 &&
-                    " Skipped entries will disappear from your previous snapshot. Cancel to keep it."}</p>
-                <button onClick={() => replaceSnapshot(preview)}>Use snapshot</button>
-                <button onClick={() => stage(null)}>Cancel</button>
-              </>}
-              {snapshot && !preview &&
-                <button onClick={() => replaceSnapshot()}>Clear imported events</button>}
-            </details>
-          </>
-        )}
-        <footer>
-          <details>
-            <summary>Check-in times ¬∑ Tallinn</summary>
-            <p>{data.follow && data.shared ? "Following the private server. Saving a local time stops following." :
-              "Save times on this device first. Sharing is optional."}</p>
-            <form key={[data.morning,data.evening].join("/")} onSubmit={e=>{
-              e.preventDefault();
-              const fields = new FormData(e.currentTarget);
-              const morning = String(fields.get("morning"));
-              const evening = String(fields.get("evening"));
-              notifyTimes("");
-              change(d=>{
-                if (morning >= evening) throw Error("Morning must come before evening.");
-                return {...d,morning,evening,follow:false};
-              });
-            }}>
-              <label>Morning<input type="time" required name="morning" defaultValue={data.morning ?? "08:30"}/></label>
-              <label>Evening<input type="time" required name="evening" defaultValue={data.evening ?? "20:30"}/></label>
-              <button disabled={sharing}>Save times</button>
-            </form>
-            {data.shared && <>
-              <p>Server ¬∑ {data.shared.morning} and {data.shared.evening}. Shared times control server questions and enabled check-in alerts.</p>
-              {!data.follow && <button disabled={sharing || busy} onClick={()=>{
-                notifyTimes("");
-                void change(d=>{
-                  if (!d.shared || d.shared.revision!==data.shared?.revision)
-                    throw Error("Shared times changed. Sync and compare again.");
-                  return {...d,follow:true,morning:d.shared.morning,evening:d.shared.evening};
-                });
-              }}>Follow server times</button>}
-              {!data.follow && <button disabled={sharing || busy || !online} onClick={shareTimes}>
-                Share saved times ¬∑ {data.morning ?? "08:30"} and {data.evening ?? "20:30"}
-              </button>}
-            </>}
-            <p role="status">{timeNote}</p>
-          </details>
-          {receipt && <small role="status">Check-in awaiting verification</small>}
-          <details>
-            <summary>Private sync ¬∑ Europe/Tallinn</summary>
-            <p>Sync tasks and manual events with your private Daymark server.
-              Imported calendars and timers stay on this device. Conflicting edits appear as separate tasks.</p>
-            <form onSubmit={e => {
-              e.preventDefault();
-              const input = e.currentTarget.elements.namedItem("access") as HTMLInputElement;
-              const submitter = (e.nativeEvent as SubmitEvent).submitter;
-              void sync(input.value, submitter?.id === "start-sync");
-            }}>
-              <label>Server access key
-                <input ref={access} defaultValue={data.deviceToken ?? ""} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
-              </label>
-              <button disabled={busy}>{busy ? "Syncing‚Ä¶" : "Sync now"}</button>
-              {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this session</button>}
-            </form>
-            <div className="device-pairing">
-              <h3>One-time sign-in for a new device</h3>
-              <p>Pair a new Mac, Mac mini or phone without sharing the master key. The code works once and expires after 10 minutes.</p>
-              <label>New device name
-                <input value={deviceLabel} onChange={event=>setDeviceLabel(event.target.value)} maxLength={80} placeholder="iPhone, Mac mini‚Ä¶" />
-              </label>
-              <label>One-time sign-in code
-                <input value={pairingCode} onChange={event=>setPairingCode(event.target.value.toUpperCase())} inputMode="text" maxLength={8} pattern="[A-Z2-9]{8}" placeholder="ABCDEFGH" />
-              </label>
-              <div className="actions">
-                <button type="button" onClick={pairDevice}>Pair this device</button>
-                <button type="button" onClick={createPairingCode}>Create code on this device</button>
-                <button type="button" onClick={loadDevices}>Manage paired devices</button>
-              </div>
-              {devices.length > 0 && <ul aria-label="Paired devices">
-                {devices.map(device=><li key={device.id}>
-                  {device.label} ¬∑ {device.revoked_at ? "Revoked" : "Active"}
-                  {!device.revoked_at && <button type="button" onClick={()=>revokeDevice(device.id)}>Revoke</button>}
-                </li>)}
-              </ul>}
-              {data.deviceToken && <button type="button" disabled={automatic || busy} onClick={async () => {
-                if (!await change(d => ({...d,deviceToken:undefined}))) return;
-                if (access.current) access.current.value = "";
-                setPairingNote("Sign-in removed from this device. Tasks stay here. Also revoke it with the owner key.");
-              }}>Forget this device‚Äôs sign-in</button>}
-              {createdCode && <p>Code for the new device: <strong>{createdCode}</strong></p>}
-              <p role="status">{pairingNote}</p>
-            </div>
-            {automatic && <button disabled={busy} onClick={()=>{
-              enable(false);
-              if (access.current) access.current.value = data.deviceToken ?? "";
-              setFailure(null);
-              report(data.deviceToken ? "Auto-sync stopped. This device stays paired." : "Auto-sync stopped. Access key cleared.");
-            }}>Stop auto-sync</button>}
-            <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
-            <ServerReply online={online} syncing={busy} sync={async token=>{
-              if (await sync(token)) navigate("check-in");
-            }} panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
-              main={main} uncertain={receipt} remember={setReceipt} access={access} current={expectedSlot=>{
-              const d = read();
-              const live = period(new Date().toISOString(),d.morning,d.evening);
-              if (!live || live!==expectedSlot || answeredSlot(d,live)===live) return;
-              if (JSON.stringify(d.rows)!==JSON.stringify(d.synced)) return;
-              return d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
-            }} refresh={async (token,answered,saved)=>{
-              // Record the slot only after the local task has caught up.
-              await sync(token);
-              await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
-            }}/>
-            <p role="status">{syncStatus}</p>
-            {failure === "history" && <div>
-              <p>This happens after the server database is replaced or restored. Merging adds this device‚Äôs
-                tasks and keeps the latest version of each. Where versions differ, the other one becomes a Conflict task to review.</p>
-              <button disabled={busy || !online} onClick={()=>{
-                if (access.current?.reportValidity()) void sync(access.current.value,false,true);
-              }}>Merge this device with the server</button>
-            </div>}
-            <PushSettings key={data.shared?.revision} access={access}/>
-          </details>
-          {automatic && <small>Auto-sync on ¬∑ {busy ? "Checking‚Ä¶" : dirty ? "Local changes pending" : "No pending edits"}</small>}
-          {!automatic && <small>{!data.synced ? "Saved locally" : !dirty ? "Local copy ¬∑ manual sync" : "Local changes pending"}</small>}
-          {data.verifiedAt && <small>Last verified sync ¬∑ {local(data.verifiedAt)} Tallinn</small>}
-          {!online && <small role="status">Offline ¬∑ {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
-          {failure && <div role="status">
-            {failure !== "retry" ? "Sync paused. Open Private sync for details." :
-              automatic ? "Sync interrupted. Will retry while open." : "Sync interrupted. Retry in Private sync."}
-            {failure === "retry" && automatic && <button disabled={busy || !online}
-              onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}
-          </div>}
-          <BackupPanel rows={data.rows} apply={backup =>
-            change(d => ({ ...d, rows: mergeBackup(d.rows, backup).rows }))}/>
-          <OfflineAccess/>
-        </footer>
-      </main>
-      <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">
-        {edit && (
-          <form
-            key={edit.id}
-            onChange={event=>{
-              if (edit.revision || edit.event || !["plan","due","count","repeat"].includes(event.target.getAttribute("name") ?? "")) return;
-              warn("");
-              const fields = new FormData(event.currentTarget);
-              const interval = Number(fields.get("repeat"));
-              if (!interval) return describeSeries("");
-              function instant(name:string, label:string) {
-                const value = String(fields.get(name) ?? "");
-                if (!value) return null;
-                try { return toUtc(value.slice(0,10),value.slice(11,16)); }
-                catch { throw Error(label+" needs a unique Tallinn time. Choose another hour."); }
-              }
-              try {
-                const items = repeat([], {...edit,title:"Preview",plannedAt:instant("plan","Planned start"),
-                  dueAt:instant("due","Deadline")},interval,Number(fields.get("count")));
-                const last = items[items.length-1];
-                describeSeries(items.length+" occurrences ¬∑ Last start "+local(last.plannedAt).replace("T"," ")+
-                  (last.dueAt ? " ¬∑ Last deadline "+local(last.dueAt).replace("T"," ") : "")+" Tallinn");
-              } catch (e) {
-                describeSeries(e instanceof Error ? e.message : "Check the schedule.");
-              }
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = new FormData(e.currentTarget);
-              const field = (k: string) => String(form.get(k) ?? "").trim();
-              const instant = (k: string) =>
-                field(k)
-                  ? toUtc(field(k).slice(0, 10), field(k).slice(11, 16))
-                  : null;
-              try {
-                update({
-                  ...edit,
-                  title: field("title"),
-                  nextStep: field("step") || null,
-                  area: field("area") || undefined,
-                  estimateMinutes: field("estimate") ? Number(field("estimate")) : undefined,
-                  plannedAt: instant("plan"),
-                  dueAt: instant("due"),
-                }, Number(field("repeat")), Number(field("count")));
-              } catch {
-                warn(
-                  "Choose a valid Tallinn time outside the skipped or repeated hour.",
-                );
-              }
-            }}
-          >
-            <div className="bar">
-              <h2>
-                {edit.revision ? "Edit" : "New"} {edit.event ? "event" : "task"}
-              </h2>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => open(null)}
-              >
-                <X />
-              </button>
-            </div>
-            <label>
-              Title
-              <input
-                name="title"
-                autoFocus
-                defaultValue={edit.title}
-                required
-                maxLength={180}
-              />
-            </label>
-            {!edit.event && (
-              <label>
-                {edit.moves >= 2 ? "Try a smaller step" : "Next step"}
-                <input name="step" defaultValue={edit.nextStep ?? ""} />
-              </label>
-            )}
-            <label>
-              {edit.event ? "Fixed time" : "Planned start"} ¬∑ Tallinn
-              <input
-                type="datetime-local"
-                required={edit.event}
-                name="plan"
-                defaultValue={local(edit.plannedAt)}
-              />
-            </label>
-            {!edit.event && (
-              <label>
-                Deadline ¬∑ Tallinn
-                <input
-                  type="datetime-local"
-                  name="due"
-                  defaultValue={local(edit.dueAt)}
-                />
-              </label>
-            )}
-            {!edit.event && (
-              <details className="task-fields" open={!!(edit.area || edit.estimateMinutes)}>
-                <summary>Area and estimate</summary>
-                <label>Area
-                  <input name="area" maxLength={60} defaultValue={edit.area ?? ""} placeholder="Study, home, work‚Ä¶" />
-                </label>
-                <label>Estimate in minutes
-                  <input name="estimate" type="number" inputMode="numeric" min="1" step="1"
-                    defaultValue={edit.estimateMinutes ?? ""} />
-                </label>
-              </details>
-            )}
-            {!edit.event && !edit.revision && (
-              <div className="repeat">
-                <label>Repeat
-                  <select name="repeat" defaultValue="0">
-                    <option value="0">Once</option>
-                    <option value="1">Daily</option>
-                    <option value="7">Weekly</option>
-                  </select>
-                </label>
-                <label>Total occurrences (2‚Äì52)
-                  <input name="count" type="number" step="any" defaultValue="4"/>
-                </label>
-                {seriesPreview && <small role="status">{seriesPreview}</small>}
-                <small>Each occurrence can be edited and completed separately.</small>
-              </div>
-            )}
-            {error && <p role="alert">{error}</p>}
-            <button className="primary">Save</button>
-            {edit.revision > 0 && <div className="actions delete">
-              <button type="button" onClick={() => discard(edit)}>
-                <Trash2 size={16} />
-                Delete {edit.event ? "event" : "task"}
-              </button>
-              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => discard(edit, true)}>
-                Delete this and {seriesFrom(rows, edit).length - 1} later
-              </button>}
-            </div>}
-          </form>
-        )}
-      </dialog>
-    </>
-  );
-  function order(a: CalendarEntry, b: CalendarEntry) {
-    if (!a.plannedAt || !b.plannedAt) return Number(!!a.plannedAt) - Number(!!b.plannedAt);
-    return a.plannedAt!.localeCompare(b.plannedAt!);
-  }
-  function block(t: CalendarEntry) {
-    if (t.id.startsWith("import:")) return (
-      <div className="block fixed" key={t.id}>
-        <small>{t.allDay ? "All day" : timeKey(t.plannedAt!)} ¬∑ Read only</small>{t.title}
-      </div>
-    );
-    return (
-      <button
-        key={t.id}
-        className={
-          "block " + (t.event ? "fixed " : "") + (t.done ? "done" : "")
-        }
-        onClick={() => open(t)}
-      >
-        <small>
-          {t.event ? <LockKeyhole size={13} /> : null} {timeKey(t.plannedAt!)}
-        </small>
-        {t.title}
-      </button>
-    );
-  }
-}
-// Read once before starting, so damaged or blocked storage never leaves an empty page.
-function damaged() {
-  try {
-    const raw = localStorage.getItem(key);
-    try { if (raw) readable(raw); }
-    catch { return { raw }; }
-  } catch { return { raw: null }; }
-}
-const problem = damaged();
-createRoot(document.getElementById("root")!).render(
-  problem ? <Recovery storageKey={key} raw={problem.raw}/> : <App />);
-
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {
-    console.warn("Daymark could not enable offline startup.");
-  });
-}
+#~<ˆ⁄$z{-ÆÈ‹j◊ù°ëÖ‰∞Ä¥ƒ§•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ°ïŸ…Ωπ1ïô–Äº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏ÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅÕï±ïç–†àà•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌë•Õ¡±Ö‰°ëÖ‰∞ÅÏÅµΩπ—†ËÄâ±Ωπúà∞ÅÂïÖ»ËÄâπ’µï…•åàÅÙ•ÙÉ
+‹ÅQΩëÖ‰(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ…•Ñµ±Öâï∞Ùâ9ï·–ÅëÖ‰à(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅÕï±ïç–°ÖëëÖÂÃ°ëÖ‰∞Äƒ§•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ°ïŸ…ΩπI•ù°–Äº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒë•ÿÅç±ÖÕÕ9ÖµîÙâ›ïï¨à¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌ›ïï≠ÖÂÃ°ëÖ‰§πµÖ¿†°ê§ÄÙ¯Ä†(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒë•ÿÅ≠ï‰ıÌëÙÅç±ÖÕÕ9ÖµîıÌëÖ‰ÄÙÙÙÅêÄ¸ÄâÕï±ïç—ïêàÄËÄàâÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏ÅÖ…•Ñµç’……ïπ–ıÌëÖ‰ÄÙÙÙÅêÄ¸ÄâëÖ—îàÄËÅ’πëïô•πïëÙÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅÕï±ïç–°ê•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌë•Õ¡±Ö‰°ê∞ÅÏÅ›ïï≠ëÖ‰ËÄâÕ°Ω…–à∞ÅëÖ‰ËÄâπ’µï…•åàÅÙ•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌ…Ω›Ãπô•±—ï»°–ÄÙ¯ÄÖ–πïŸïπ–ÄòòÄÖ–πëΩπîÄòòÅ–πë’ï–ÄòòÅëÖÂ-ï‰°–πë’ï–§ÄÙÙÙÅê§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄπÕΩ…–†°Ñ±à§ÄÙ¯ÅÑπë’ï–Ñπ±ΩçÖ±ïΩµ¡Ö…î°àπë’ï–Ñ§§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄπµÖ¿°–ÄÙ¯ÄÒâ’——Ω∏Å≠ï‰ıÏâë’îËàÄ¨Å–π•ëÙÅç±ÖÕÕ9ÖµîÙââ±Ωç¨ÅëïÖë±•πîàÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅΩ¡ï∏°–•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒÕµÖ±∞˘’îÅÌ—•µï-ï‰°–πë’ï–Ñ•ÙΩÕµÖ±∞˘Ì–π—•—±ïÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌçÖ±ïπëÖ»(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄπô•±—ï»†°–§ÄÙ¯ÅΩçç’…Õ=∏°–∞Åê§§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄπÕΩ…–°Ω…ëï»§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄπµÖ¿°â±Ωç¨•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄ§•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏ÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅΩ¡ï∏°â±Öπ¨°—…’î∞Å—ΩU—å°ëÖ‰∞Äàƒ»Ë¿¿à§§•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒA±’ÃÅÕ•ÈîıÏƒŸÙÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•·ïêÅïŸïπ–É
+‹ÅÌë•Õ¡±Ö‰°ëÖ‰•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒïÖë±•πï·¡Ω…–Å…Ω›ÃıÌ…Ω›ÕÙÅπΩ‹ıÌπΩ›Ùº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒÕ’µµÖ…‰˘%µ¡Ω…–ÅçÖ±ïπëÖ»Ä†π•çÃ§É
+‹ÅÌÕπÖ¡Õ°Ω–¸πïŸïπ—Ãπ±ïπù—†Ä¸¸Ä¡ÙÅïŸïπ—ÃΩÕ’µµÖ…‰¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘1ΩçÖ∞ÅÕπÖ¡Õ°Ω–ÅΩòÅÖ±∞µëÖ‰ÅïŸïπ—ÃÅÖπêÅ—•µïêÅÕ—Ö…—Ã∏Å%µ¡Ω…–ÅÖùÖ•∏Å—ºÅ…ïô…ïÕ†∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ•±‰ÅÖπêÅ›ïï≠±‰Å…ï¡ïÖ—ÃÅ›•—°Ω’–ÅÑÅô•·ïêÅçΩ’π–ÅÕ°Ω‹Å’¿Å—ºÅÕ•‡ÅµΩπ—°ÃÅÖ°ïÖê∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ5Ωπ—°±‰ÅÖπêÅÂïÖ…±‰Å…ï¡ïÖ—ÃÅÖπêÅ’πç±ïÖ»Å—•µïÃÅÖ…îÅÕ≠•¡¡ïê∏ÅU¿Å—ºÄ»∞¿¿¿Å…ï¡ïÖ–ÅëÖ—ïÃÅ¡ï»Åô•±î∏Ω¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌÕπÖ¡Õ°Ω–¸π•µ¡Ω…—ïë–ÄòòÄÒ¿˘%µ¡Ω…—ïêÅÌÕ—Öµ¿°ÕπÖ¡Õ°Ω–π•µ¡Ω…—ïë–•Ù∏Å1Ö—ï»Åç°ÖπùïÃÅ•∏ÅÂΩ’»ÅçÖ±ïπëÖ»ÅÖ…îÅπΩ–Å•πç±’ëïê∏Ω¿˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅÖ…•Ñµ±Öâï∞ÙâÖ±ïπëÖ»Åô•±îàÅ—Â¡îÙâô•±îàÅÖççï¡–Ùàπ•çÃ±—ï·–ΩçÖ±ïπëÖ»à(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅΩπ°ÖπùîıÌÖÕÂπåÅîÄÙ¯ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å•π¡’–ÄÙÅîπç’……ïπ—QÖ…ùï–Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Åô•±îÄÙÅ•π¡’–πô•±ïÃ¸πl¡tÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ†Öô•±î§Å…ï—’…∏Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•π¡’–πŸÖ±’îÄÙÄààÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•π¡’–πë•ÕÖâ±ïêÄÙÅ—…’îÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÕ—Öùî°π’±∞§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ›Ö…∏†àà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—…‰ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°ô•±îπÕ•ÈîÄ¯Ä»¿¿¿¿¿¿§Å—°…Ω‹Å……Ω»†â°ΩΩÕîÅÑÅô•±îÅ’πëï»Ä»Å5∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÕ—Öùî°ÏÄ∏∏π¡Ö…ÕïÖ±ïπëÖ»°Ö›Ö•–Åô•±îπ—ï·–†§§∞ÅŸï…Õ•Ω∏ËÅç…Â¡—ºπ…ÖπëΩµUU%†§∞Å•µ¡Ω…—ïë–ËÅπï‹ÅÖ—î†§π—Ω%M=M—…•πú†§ÅÙ§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙÅçÖ—ç†Ä°ï……Ω»§ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ›Ö…∏°ï……Ω»Å•πÕ—ÖπçïΩòÅ……Ω»Ä¸Åï……Ω»πµïÕÕÖùîÄËÄâÖππΩ–Å…ïÖêÅçÖ±ïπëÖ»∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙÅô•πÖ±±‰ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•π¡’–πë•ÕÖâ±ïêÄÙÅôÖ±ÕîÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅıÙÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌ¡…ïŸ•ï‹ÄòòÄ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ¿Å…Ω±îÙâÕ—Ö—’Ãà˘Ì¡…ïŸ•ï‹πïŸïπ—Ãπ±ïπù—°ÙÅïŸïπ—ÃÉ
+‹ÅÌ¡…ïŸ•ï‹πÕ≠•¡¡ïëÙÅÕ≠•¡¡ïê∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅQ°•ÃÅ…ï¡±ÖçïÃÅΩπ±‰Å•µ¡Ω…—ïêÅïŸïπ—ÃπÌ¡…ïŸ•ï‹πÕ≠•¡¡ïêÄ¯Ä¿Äòò(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄàÅM≠•¡¡ïêÅïπ—…•ïÃÅ›•±∞Åë•ÕÖ¡¡ïÖ»Åô…Ω¥ÅÂΩ’»Å¡…ïŸ•Ω’ÃÅÕπÖ¡Õ°Ω–∏ÅÖπçï∞Å—ºÅ≠ïï¿Å•–∏âÙΩ¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏ÅΩπ±•ç¨ıÏ†§ÄÙ¯Å…ï¡±ÖçïMπÖ¡Õ°Ω–°¡…ïŸ•ï‹•Ù˘UÕîÅÕπÖ¡Õ°Ω–Ωâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏ÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅÕ—Öùî°π’±∞•Ù˘Öπçï∞Ωâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄº˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌÕπÖ¡Õ°Ω–ÄòòÄÖ¡…ïŸ•ï‹Äòò(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏ÅΩπ±•ç¨ıÏ†§ÄÙ¯Å…ï¡±ÖçïMπÖ¡Õ°Ω–†•Ù˘±ïÖ»Å•µ¡Ω…—ïêÅïŸïπ—ÃΩâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄΩëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÄº¯(ÄÄÄÄÄÄÄÄ•Ù(ÄÄÄÄÄÄÄÄÒôΩΩ—ï»¯(ÄÄÄÄÄÄÄÄÄÄÒëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒÕ’µµÖ…‰˘°ïç¨µ•∏Å—•µïÃÉ
+‹ÅQÖ±±•π∏ΩÕ’µµÖ…‰¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘ÌëÖ—ÑπôΩ±±Ω‹ÄòòÅëÖ—ÑπÕ°Ö…ïêÄ¸ÄâΩ±±Ω›•πúÅ—°îÅ¡…•ŸÖ—îÅÕï…Ÿï»∏ÅMÖŸ•πúÅÑÅ±ΩçÖ∞Å—•µîÅÕ—Ω¡ÃÅôΩ±±Ω›•πú∏àÄË(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄâMÖŸîÅ—•µïÃÅΩ∏Å—°•ÃÅëïŸ•çîÅô•…Õ–∏ÅM°Ö…•πúÅ•ÃÅΩ¡—•ΩπÖ∞∏âÙΩ¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒôΩ…¥Å≠ï‰ıÌmëÖ—ÑπµΩ…π•πú±ëÖ—ÑπïŸïπ•πùtπ©Ω•∏†àºà•ÙÅΩπM’âµ•–ıÌîÙ˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅîπ¡…ïŸïπ—ïôÖ’±–†§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Åô•ï±ëÃÄÙÅπï‹ÅΩ…µÖ—Ñ°îπç’……ïπ—QÖ…ùï–§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–ÅµΩ…π•πúÄÙÅM—…•πú°ô•ï±ëÃπùï–†âµΩ…π•πúà§§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–ÅïŸïπ•πúÄÙÅM—…•πú°ô•ï±ëÃπùï–†âïŸïπ•πúà§§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅπΩ—•ôÂQ•µïÃ†àà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅç°Öπùî°êÙ˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°µΩ…π•πúÄ¯ÙÅïŸïπ•πú§Å—°…Ω‹Å……Ω»†â5Ω…π•πúÅµ’Õ–ÅçΩµîÅâïôΩ…îÅïŸïπ•πú∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ…ï—’…∏ÅÏ∏∏πê±µΩ…π•πú±ïŸïπ•πú±ôΩ±±Ω‹ÈôÖ±ÕïÙÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ§Ï(ÄÄÄÄÄÄÄÄÄÄÄÅıÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘5Ω…π•πúÒ•π¡’–Å—Â¡îÙâ—•µîàÅ…ï≈’•…ïêÅπÖµîÙâµΩ…π•πúàÅëïôÖ’±—YÖ±’îıÌëÖ—ÑπµΩ…π•πúÄ¸¸Äà¿‡ËÃ¿âÙº¯Ω±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘Ÿïπ•πúÒ•π¡’–Å—Â¡îÙâ—•µîàÅ…ï≈’•…ïêÅπÖµîÙâïŸïπ•πúàÅëïôÖ’±—YÖ±’îıÌëÖ—ÑπïŸïπ•πúÄ¸¸Äà»¿ËÃ¿âÙº¯Ω±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌÕ°Ö…•πùÙ˘MÖŸîÅ—•µïÃΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩôΩ…¥¯(ÄÄÄÄÄÄÄÄÄÄÄÅÌëÖ—ÑπÕ°Ö…ïêÄòòÄ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘Mï…Ÿï»É
+‹ÅÌëÖ—ÑπÕ°Ö…ïêπµΩ…π•πùÙÅÖπêÅÌëÖ—ÑπÕ°Ö…ïêπïŸïπ•πùÙ∏ÅM°Ö…ïêÅ—•µïÃÅçΩπ—…Ω∞ÅÕï…Ÿï»Å≈’ïÕ—•ΩπÃÅÖπêÅïπÖâ±ïêÅç°ïç¨µ•∏ÅÖ±ï…—Ã∏Ω¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÏÖëÖ—ÑπôΩ±±Ω‹ÄòòÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌÕ°Ö…•πúÅÒÅâ’ÕÂÙÅΩπ±•ç¨ıÏ†§Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅπΩ—•ôÂQ•µïÃ†àà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅŸΩ•êÅç°Öπùî°êÙ˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ†ÖêπÕ°Ö…ïêÅÒÅêπÕ°Ö…ïêπ…ïŸ•Õ•Ω∏ÑÙıëÖ—ÑπÕ°Ö…ïê¸π…ïŸ•Õ•Ω∏§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—°…Ω‹Å……Ω»†âM°Ö…ïêÅ—•µïÃÅç°Öπùïê∏ÅMÂπåÅÖπêÅçΩµ¡Ö…îÅÖùÖ•∏∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ…ï—’…∏ÅÏ∏∏πê±ôΩ±±Ω‹È—…’î±µΩ…π•πúÈêπÕ°Ö…ïêπµΩ…π•πú±ïŸïπ•πúÈêπÕ°Ö…ïêπïŸïπ•πùÙÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅıÙ˘Ω±±Ω‹ÅÕï…Ÿï»Å—•µïÃΩâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÏÖëÖ—ÑπôΩ±±Ω‹ÄòòÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌÕ°Ö…•πúÅÒÅâ’Õ‰ÅÒÄÖΩπ±•πïÙÅΩπ±•ç¨ıÌÕ°Ö…ïQ•µïÕÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅM°Ö…îÅÕÖŸïêÅ—•µïÃÉ
+‹ÅÌëÖ—ÑπµΩ…π•πúÄ¸¸Äà¿‡ËÃ¿âÙÅÖπêÅÌëÖ—ÑπïŸïπ•πúÄ¸¸Äà»¿ËÃ¿âÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄº˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÒ¿Å…Ω±îÙâÕ—Ö—’Ãà˘Ì—•µï9Ω—ïÙΩ¿¯(ÄÄÄÄÄÄÄÄÄÄΩëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÅÌ…ïçï•¡–ÄòòÄÒÕµÖ±∞Å…Ω±îÙâÕ—Ö—’Ãà˘°ïç¨µ•∏ÅÖ›Ö•—•πúÅŸï…•ô•çÖ—•Ω∏ΩÕµÖ±∞˘Ù(ÄÄÄÄÄÄÄÄÄÄÒëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒÕ’µµÖ…‰˘A…•ŸÖ—îÅÕÂπåÉ
+‹Å’…Ω¡îΩQÖ±±•π∏ΩÕ’µµÖ…‰¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘MÂπåÅ—ÖÕ≠ÃÅÖπêÅµÖπ’Ö∞ÅïŸïπ—ÃÅ›•—†ÅÂΩ’»Å¡…•ŸÖ—îÅÖÂµÖ…¨ÅÕï…Ÿï»∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ%µ¡Ω…—ïêÅçÖ±ïπëÖ…ÃÅÖπêÅ—•µï…ÃÅÕ—Ö‰ÅΩ∏Å—°•ÃÅëïŸ•çî∏ÅΩπô±•ç—•πúÅïë•—ÃÅÖ¡¡ïÖ»ÅÖÃÅÕï¡Ö…Ö—îÅ—ÖÕ≠Ã∏Ω¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒôΩ…¥ÅΩπM’âµ•–ıÌîÄÙ¯ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅîπ¡…ïŸïπ—ïôÖ’±–†§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å•π¡’–ÄÙÅîπç’……ïπ—QÖ…ùï–πï±ïµïπ—ÃππÖµïë%—ï¥†âÖççïÕÃà§ÅÖÃÅ!Q51%π¡’—±ïµïπ–Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–ÅÕ’âµ•——ï»ÄÙÄ°îππÖ—•ŸïŸïπ–ÅÖÃÅM’âµ•—Ÿïπ–§πÕ’âµ•——ï»Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅŸΩ•êÅÕÂπå°•π¡’–πŸÖ±’î∞ÅÕ’âµ•——ï»¸π•êÄÙÙÙÄâÕ—Ö…–µÕÂπåà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÅıÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘Mï…Ÿï»ÅÖççïÕÃÅ≠ï‰(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–Å…ïòıÌÖççïÕÕÙÅëïôÖ’±—YÖ±’îıÌëÖ—ÑπëïŸ•çïQΩ≠ï∏Ä¸¸ÄàâÙÅ…ïÖë=π±‰ıÌÖ’—ΩµÖ—•åÅÒÅâ’ÕÂÙÅ—Â¡îÙâ¡ÖÕÕ›Ω…êàÅÖ’—ΩΩµ¡±ï—îÙâΩôòàÅπÖµîÙâÖççïÕÃàÅ…ï≈’•…ïêÅ¡Ö——ï…∏Ùâl¿¥ÂÑµôuÏÿ—ÙàÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌâ’ÕÂÙ˘Ìâ’Õ‰Ä¸ÄâMÂπç•πüäòàÄËÄâMÂπåÅπΩ‹âÙΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÏÖÖ’—ΩµÖ—•åÄòòÄÒâ’——Ω∏Å•êÙâÕ—Ö…–µÕÂπåàÅë•ÕÖâ±ïêıÌâ’ÕÂÙ˘’—ºµÕÂπåÅ—°•ÃÅÕïÕÕ•Ω∏Ωâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄΩôΩ…¥¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒë•ÿÅç±ÖÕÕ9ÖµîÙâëïŸ•çîµ¡Ö•…•πúà¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ†Ã˘=πîµ—•µîÅÕ•ù∏µ•∏ÅôΩ»ÅÑÅπï‹ÅëïŸ•çîΩ†Ã¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘AÖ•»ÅÑÅπï‹Å5Öå∞Å5ÖåÅµ•π§ÅΩ»Å¡°ΩπîÅ›•—°Ω’–ÅÕ°Ö…•πúÅ—°îÅµÖÕ—ï»Å≠ï‰∏ÅQ°îÅçΩëîÅ›Ω…≠ÃÅΩπçîÅÖπêÅï·¡•…ïÃÅÖô—ï»Äƒ¿Åµ•π’—ïÃ∏Ω¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘9ï‹ÅëïŸ•çîÅπÖµî(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅŸÖ±’îıÌëïŸ•çï1Öâï±ÙÅΩπ°ÖπùîıÌïŸïπ–Ù˘Õï—ïŸ•çï1Öâï∞°ïŸïπ–π—Ö…ùï–πŸÖ±’î•ÙÅµÖ·1ïπù—†ıÏ‡¡ÙÅ¡±Öçï°Ω±ëï»Ùâ•A°Ωπî∞Å5ÖåÅµ•πßäòàÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘=πîµ—•µîÅÕ•ù∏µ•∏ÅçΩëî(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅŸÖ±’îıÌ¡Ö•…•πùΩëïÙÅΩπ°ÖπùîıÌïŸïπ–Ù˘Õï—AÖ•…•πùΩëî°ïŸïπ–π—Ö…ùï–πŸÖ±’îπ—ΩU¡¡ï…ÖÕî†§•ÙÅ•π¡’—5ΩëîÙâ—ï·–àÅµÖ·1ïπù—†ıÏ·ÙÅ¡Ö——ï…∏Ùâmµh»¥ÂuÏ·ÙàÅ¡±Öçï°Ω±ëï»Ùâ	 àÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒë•ÿÅç±ÖÕÕ9ÖµîÙâÖç—•ΩπÃà¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅΩπ±•ç¨ıÌ¡Ö•…ïŸ•çïÙ˘AÖ•»Å—°•ÃÅëïŸ•çîΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅΩπ±•ç¨ıÌç…ïÖ—ïAÖ•…•πùΩëïÙ˘…ïÖ—îÅçΩëîÅΩ∏Å—°•ÃÅëïŸ•çîΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅΩπ±•ç¨ıÌ±ΩÖëïŸ•çïÕÙ˘5ÖπÖùîÅ¡Ö•…ïêÅëïŸ•çïÃΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌëïŸ•çïÃπ±ïπù—†Ä¯Ä¿ÄòòÄÒ’∞ÅÖ…•Ñµ±Öâï∞ÙâAÖ•…ïêÅëïŸ•çïÃà¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌëïŸ•çïÃπµÖ¿°ëïŸ•çîÙ¯Ò±§Å≠ï‰ıÌëïŸ•çîπ•ëÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌëïŸ•çîπ±Öâï±ÙÉ
+‹ÅÌëïŸ•çîπ…ïŸΩ≠ïë}Ö–Ä¸ÄâIïŸΩ≠ïêàÄËÄâç—•ŸîâÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÏÖëïŸ•çîπ…ïŸΩ≠ïë}Ö–ÄòòÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅΩπ±•ç¨ıÏ†§Ù˘…ïŸΩ≠ïïŸ•çî°ëïŸ•çîπ•ê•Ù˘IïŸΩ≠îΩâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±§¯•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ’∞˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌëÖ—ÑπëïŸ•çïQΩ≠ï∏ÄòòÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅë•ÕÖâ±ïêıÌÖ’—ΩµÖ—•åÅÒÅâ’ÕÂÙÅΩπ±•ç¨ıÌÖÕÂπåÄ†§ÄÙ¯ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ†ÖÖ›Ö•–Åç°Öπùî°êÄÙ¯Ä°Ï∏∏πê±ëïŸ•çïQΩ≠ï∏È’πëïô•πïëÙ§§§Å…ï—’…∏Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°ÖççïÕÃπç’……ïπ–§ÅÖççïÕÃπç’……ïπ–πŸÖ±’îÄÙÄààÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÕï—AÖ•…•πù9Ω—î†âM•ù∏µ•∏Å…ïµΩŸïêÅô…Ω¥Å—°•ÃÅëïŸ•çî∏ÅQÖÕ≠ÃÅÕ—Ö‰Å°ï…î∏Å±ÕºÅ…ïŸΩ≠îÅ•–Å›•—†Å—°îÅΩ›πï»Å≠ï‰∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅıÙ˘Ω…ùï–Å—°•ÃÅëïŸ•çóäeÃÅÕ•ù∏µ•∏Ωâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌç…ïÖ—ïëΩëîÄòòÄÒ¿˘ΩëîÅôΩ»Å—°îÅπï‹ÅëïŸ•çîËÄÒÕ—…Ωπú˘Ìç…ïÖ—ïëΩëïÙΩÕ—…Ωπú¯Ω¿˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ¿Å…Ω±îÙâÕ—Ö—’Ãà˘Ì¡Ö•…•πù9Ω—ïÙΩ¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÅÌÖ’—ΩµÖ—•åÄòòÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌâ’ÕÂÙÅΩπ±•ç¨ıÏ†§Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅïπÖâ±î°ôÖ±Õî§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°ÖççïÕÃπç’……ïπ–§ÅÖççïÕÃπç’……ïπ–πŸÖ±’îÄÙÅëÖ—ÑπëïŸ•çïQΩ≠ï∏Ä¸¸ÄààÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÕï—Ö•±’…î°π’±∞§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ…ï¡Ω…–°ëÖ—ÑπëïŸ•çïQΩ≠ï∏Ä¸Äâ’—ºµÕÂπåÅÕ—Ω¡¡ïê∏ÅQ°•ÃÅëïŸ•çîÅÕ—ÖÂÃÅ¡Ö•…ïê∏àÄËÄâ’—ºµÕÂπåÅÕ—Ω¡¡ïê∏ÅççïÕÃÅ≠ï‰Åç±ïÖ…ïê∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÅıÙ˘M—Ω¿ÅÖ’—ºµÕÂπåΩâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘’—ºµÕÂπåÅ…’πÃÅÖô—ï»Åïë•—ÃÅÖπêÅïŸï…‰ÄÃ¿ÅÕïçΩπëÃÅ›°•±îÅŸ•Õ•â±î∏ÅIï±ΩÖë•πúÅïπëÃÅ—°îÅÕïÕÕ•Ω∏∏Ω¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒMï…Ÿï…Iï¡±‰ÅΩπ±•πîıÌΩπ±•πïÙÅÕÂπç•πúıÌâ’ÕÂÙÅÕÂπåıÌÖÕÂπåÅ—Ω≠ï∏Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°Ö›Ö•–ÅÕÂπå°—Ω≠ï∏§§ÅπÖŸ•ùÖ—î†âç°ïç¨µ•∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÅıÙÅ¡Öπï∞ıÌ…ï¡±ÂAÖπï±ÙÅÕ±Ω–ıÌÕ±Ω–ÄòòÅÖπÕ›ï…ïëM±Ω–°ëÖ—Ñ±Õ±Ω–§ÑÙıÕ±Ω–Ä¸ÅÕ±Ω–ÄËÅπ’±±Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅµÖ•∏ıÌµÖ•πÙÅ’πçï…—Ö•∏ıÌ…ïçï•¡—ÙÅ…ïµïµâï»ıÌÕï—Iïçï•¡—ÙÅÖççïÕÃıÌÖççïÕÕÙÅç’……ïπ–ıÌï·¡ïç—ïëM±Ω–Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–ÅêÄÙÅ…ïÖê†§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å±•ŸîÄÙÅ¡ï…•Ωê°πï‹ÅÖ—î†§π—Ω%M=M—…•πú†§±êπµΩ…π•πú±êπïŸïπ•πú§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ†Ö±•ŸîÅÒÅ±•ŸîÑÙıï·¡ïç—ïëM±Ω–ÅÒÅÖπÕ›ï…ïëM±Ω–°ê±±•Ÿî§ÙÙı±•Ÿî§Å…ï—’…∏Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°)M=8πÕ—…•πù•ô‰°êπ…Ω›Ã§ÑÙı)M=8πÕ—…•πù•ô‰°êπÕÂπçïê§§Å…ï—’…∏Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ…ï—’…∏Åêπ…Ω›Ãπô•πê°–Ù˘–π•êÙÙıêπ—•µï»¸π•êÄòòÄÖ–πëΩπî§Ä¸¸ÅçΩÖç†°êπ…Ω›Ã±Ö—îππΩ‹†§§πµÖ•∏¸π—ÖÕ¨Ï(ÄÄÄÄÄÄÄÄÄÄÄÅıÙÅ…ïô…ïÕ†ıÌÖÕÂπåÄ°—Ω≠ï∏±ÖπÕ›ï…ïê±ÕÖŸïê§Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄººÅIïçΩ…êÅ—°îÅÕ±Ω–ÅΩπ±‰ÅÖô—ï»Å—°îÅ±ΩçÖ∞Å—ÖÕ¨Å°ÖÃÅçÖ’ù°–Å’¿∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ›Ö•–ÅÕÂπå°—Ω≠ï∏§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ›Ö•–Åç°Öπùî°êÙ˘êπ…Ω›ÃπÕΩµî°…Ω‹Ù˘)M=8πÕ—…•πù•ô‰°…Ω‹§ÙÙı)M=8πÕ—…•πù•ô‰°ÕÖŸïê§§Ä¸ÅÏ∏∏πê±ÖπÕ›ï…ïëÙÄËÅê§Ï(ÄÄÄÄÄÄÄÄÄÄÄÅıÙº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒ¿Å…Ω±îÙâÕ—Ö—’Ãà˘ÌÕÂπçM—Ö—’ÕÙΩ¿¯(ÄÄÄÄÄÄÄÄÄÄÄÅÌôÖ•±’…îÄÙÙÙÄâ°•Õ—Ω…‰àÄòòÄÒë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ¿˘Q°•ÃÅ°Ö¡¡ïπÃÅÖô—ï»Å—°îÅÕï…Ÿï»ÅëÖ—ÖâÖÕîÅ•ÃÅ…ï¡±ÖçïêÅΩ»Å…ïÕ—Ω…ïê∏Å5ï…ù•πúÅÖëëÃÅ—°•ÃÅëïŸ•çóäeÃ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—ÖÕ≠ÃÅÖπêÅ≠ïï¡ÃÅ—°îÅ±Ö—ïÕ–ÅŸï…Õ•Ω∏ÅΩòÅïÖç†∏Å]°ï…îÅŸï…Õ•ΩπÃÅë•ôôï»∞Å—°îÅΩ—°ï»ÅΩπîÅâïçΩµïÃÅÑÅΩπô±•ç–Å—ÖÕ¨Å—ºÅ…ïŸ•ï‹∏Ω¿¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌâ’Õ‰ÅÒÄÖΩπ±•πïÙÅΩπ±•ç¨ıÏ†§Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°ÖççïÕÃπç’……ïπ–¸π…ï¡Ω…—YÖ±•ë•—‰†§§ÅŸΩ•êÅÕÂπå°ÖççïÕÃπç’……ïπ–πŸÖ±’î±ôÖ±Õî±—…’î§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅıÙ˘5ï…ùîÅ—°•ÃÅëïŸ•çîÅ›•—†Å—°îÅÕï…Ÿï»Ωâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÒA’Õ°Mï——•πùÃÅ≠ï‰ıÌëÖ—ÑπÕ°Ö…ïê¸π…ïŸ•Õ•ΩπÙÅÖççïÕÃıÌÖççïÕÕÙº¯(ÄÄÄÄÄÄÄÄÄÄΩëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÅÌÖ’—ΩµÖ—•åÄòòÄÒÕµÖ±∞˘’—ºµÕÂπåÅΩ∏É
+‹ÅÌâ’Õ‰Ä¸Äâ°ïç≠•πüäòàÄËÅë•…—‰Ä¸Äâ1ΩçÖ∞Åç°ÖπùïÃÅ¡ïπë•πúàÄËÄâ9ºÅ¡ïπë•πúÅïë•—ÃâÙΩÕµÖ±∞˘Ù(ÄÄÄÄÄÄÄÄÄÅÏÖÖ’—ΩµÖ—•åÄòòÄÒÕµÖ±∞˘ÏÖëÖ—ÑπÕÂπçïêÄ¸ÄâMÖŸïêÅ±ΩçÖ±±‰àÄËÄÖë•…—‰Ä¸Äâ1ΩçÖ∞ÅçΩ¡‰É
+‹ÅµÖπ’Ö∞ÅÕÂπåàÄËÄâ1ΩçÖ∞Åç°ÖπùïÃÅ¡ïπë•πúâÙΩÕµÖ±∞˘Ù(ÄÄÄÄÄÄÄÄÄÅÌëÖ—ÑπŸï…•ô•ïë–ÄòòÄÒÕµÖ±∞˘1ÖÕ–ÅŸï…•ô•ïêÅÕÂπåÉ
+‹ÅÌ±ΩçÖ∞°ëÖ—ÑπŸï…•ô•ïë–•ÙÅQÖ±±•π∏ΩÕµÖ±∞˘Ù(ÄÄÄÄÄÄÄÄÄÅÏÖΩπ±•πîÄòòÄÒÕµÖ±∞Å…Ω±îÙâÕ—Ö—’Ãà˘=ôô±•πîÉ
+‹ÅÌÖ’—ΩµÖ—•åÄ¸ÄâMÂπåÅ…ïÕ’µïÃÅΩ∏Å…ïçΩππïç–àÄËÄâë•—ÃÅÕ—Ö‰ÅΩ∏Å—°•ÃÅëïŸ•çîâÙΩÕµÖ±∞˘Ù(ÄÄÄÄÄÄÄÄÄÅÌôÖ•±’…îÄòòÄÒë•ÿÅ…Ω±îÙâÕ—Ö—’Ãà¯(ÄÄÄÄÄÄÄÄÄÄÄÅÌôÖ•±’…îÄÑÙÙÄâ…ï—…‰àÄ¸ÄâMÂπåÅ¡Ö’Õïê∏Å=¡ï∏ÅA…•ŸÖ—îÅÕÂπåÅôΩ»Åëï—Ö•±Ã∏àÄË(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ’—ΩµÖ—•åÄ¸ÄâMÂπåÅ•π—ï……’¡—ïê∏Å]•±∞Å…ï—…‰Å›°•±îÅΩ¡ï∏∏àÄËÄâMÂπåÅ•π—ï……’¡—ïê∏ÅIï—…‰Å•∏ÅA…•ŸÖ—îÅÕÂπå∏âÙ(ÄÄÄÄÄÄÄÄÄÄÄÅÌôÖ•±’…îÄÙÙÙÄâ…ï—…‰àÄòòÅÖ’—ΩµÖ—•åÄòòÄÒâ’——Ω∏Åë•ÕÖâ±ïêıÌâ’Õ‰ÅÒÄÖΩπ±•πïÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅΩπ±•ç¨ıÏ†§Ù˘ÏÅ•òÄ°ÖççïÕÃπç’……ïπ–¸πŸÖ±’î§ÅŸΩ•êÅÕÂπå°ÖççïÕÃπç’……ïπ–πŸÖ±’î§ÏÅıÙ˘Iï—…‰ÅπΩ‹Ωâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄΩë•ÿ˘Ù(ÄÄÄÄÄÄÄÄÄÄÒ	Öç≠’¡AÖπï∞Å…Ω›ÃıÌëÖ—Ñπ…Ω›ÕÙÅÖ¡¡±‰ıÌâÖç≠’¿ÄÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÅç°Öπùî°êÄÙ¯Ä°ÏÄ∏∏πê∞Å…Ω›ÃËÅµï…ùï	Öç≠’¿°êπ…Ω›Ã∞ÅâÖç≠’¿§π…Ω›ÃÅÙ§•Ùº¯(ÄÄÄÄÄÄÄÄÄÄÒ=ôô±•πïççïÕÃº¯(ÄÄÄÄÄÄÄÄΩôΩΩ—ï»¯(ÄÄÄÄÄÄΩµÖ•∏¯(ÄÄÄÄÄÄÒë•Ö±ΩúÅ…ïòıÌë•Ö±ΩùÙÅΩπÖπçï∞ıÏ†§ÄÙ¯ÅΩ¡ï∏°π’±∞•ÙÅÖ…•Ñµ±Öâï∞Ùâë•—Ω»à¯(ÄÄÄÄÄÄÄÅÌïë•–ÄòòÄ†(ÄÄÄÄÄÄÄÄÄÄÒôΩ…¥(ÄÄÄÄÄÄÄÄÄÄÄÅ≠ï‰ıÌïë•–π•ëÙ(ÄÄÄÄÄÄÄÄÄÄÄÅΩπ°ÖπùîıÌïŸïπ–Ù˘Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ°ïë•–π…ïŸ•Õ•Ω∏ÅÒÅïë•–πïŸïπ–ÅÒÄÖlâ¡±Ö∏à∞âë’îà∞âçΩ’π–à∞â…ï¡ïÖ–âtπ•πç±’ëïÃ°ïŸïπ–π—Ö…ùï–πùï———…•â’—î†âπÖµîà§Ä¸¸Äàà§§Å…ï—’…∏Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ›Ö…∏†àà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Åô•ï±ëÃÄÙÅπï‹ÅΩ…µÖ—Ñ°ïŸïπ–πç’……ïπ—QÖ…ùï–§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å•π—ï…ŸÖ∞ÄÙÅ9’µâï»°ô•ï±ëÃπùï–†â…ï¡ïÖ–à§§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ†Ö•π—ï…ŸÖ∞§Å…ï—’…∏ÅëïÕç…•âïMï…•ïÃ†àà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅô’πç—•Ω∏Å•πÕ—Öπ–°πÖµîÈÕ—…•πú∞Å±Öâï∞ÈÕ—…•πú§ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–ÅŸÖ±’îÄÙÅM—…•πú°ô•ï±ëÃπùï–°πÖµî§Ä¸¸Äàà§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ•òÄ†ÖŸÖ±’î§Å…ï—’…∏Åπ’±∞Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—…‰ÅÏÅ…ï—’…∏Å—ΩU—å°ŸÖ±’îπÕ±•çî†¿∞ƒ¿§±ŸÖ±’îπÕ±•çî†ƒƒ∞ƒÿ§§ÏÅÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅçÖ—ç†ÅÏÅ—°…Ω‹Å……Ω»°±Öâï∞¨àÅπïïëÃÅÑÅ’π•≈’îÅQÖ±±•π∏Å—•µî∏Å°ΩΩÕîÅÖπΩ—°ï»Å°Ω’»∏à§ÏÅÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—…‰ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å•—ïµÃÄÙÅ…ï¡ïÖ–°mt∞ÅÏ∏∏πïë•–±—•—±îËâA…ïŸ•ï‹à±¡±Öππïë–È•πÕ—Öπ–†â¡±Ö∏à∞âA±ÖππïêÅÕ—Ö…–à§∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅë’ï–È•πÕ—Öπ–†âë’îà∞âïÖë±•πîà•Ù±•π—ï…ŸÖ∞±9’µâï»°ô•ï±ëÃπùï–†âçΩ’π–à§§§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å±ÖÕ–ÄÙÅ•—ïµÕm•—ïµÃπ±ïπù—†¥≈tÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅëïÕç…•âïMï…•ïÃ°•—ïµÃπ±ïπù—†¨àÅΩçç’……ïπçïÃÉ
+‹Å1ÖÕ–ÅÕ—Ö…–Äà≠±ΩçÖ∞°±ÖÕ–π¡±Öππïë–§π…ï¡±Öçî†âPà∞àÄà§¨(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ°±ÖÕ–πë’ï–Ä¸ÄàÉ
+‹Å1ÖÕ–ÅëïÖë±•πîÄà≠±ΩçÖ∞°±ÖÕ–πë’ï–§π…ï¡±Öçî†âPà∞àÄà§ÄËÄàà§¨àÅQÖ±±•π∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙÅçÖ—ç†Ä°î§ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅëïÕç…•âïMï…•ïÃ°îÅ•πÕ—ÖπçïΩòÅ……Ω»Ä¸ÅîπµïÕÕÖùîÄËÄâ°ïç¨Å—°îÅÕç°ïë’±î∏à§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ(ÄÄÄÄÄÄÄÄÄÄÄÅıÙ(ÄÄÄÄÄÄÄÄÄÄÄÅΩπM’âµ•–ıÏ°î§ÄÙ¯ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅîπ¡…ïŸïπ—ïôÖ’±–†§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–ÅôΩ…¥ÄÙÅπï‹ÅΩ…µÖ—Ñ°îπç’……ïπ—QÖ…ùï–§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Åô•ï±êÄÙÄ°¨ËÅÕ—…•πú§ÄÙ¯ÅM—…•πú°ôΩ…¥πùï–°¨§Ä¸¸Äàà§π—…•¥†§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅçΩπÕ–Å•πÕ—Öπ–ÄÙÄ°¨ËÅÕ—…•πú§ÄÙ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅô•ï±ê°¨§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¸Å—ΩU—å°ô•ï±ê°¨§πÕ±•çî†¿∞Äƒ¿§∞Åô•ï±ê°¨§πÕ±•çî†ƒƒ∞Äƒÿ§§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄËÅπ’±∞Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—…‰ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ’¡ëÖ—î°Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ∏∏πïë•–∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—•—±îËÅô•ï±ê†â—•—±îà§∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅπï·—M—ï¿ËÅô•ï±ê†âÕ—ï¿à§ÅÒÅπ’±∞∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ…ïÑËÅô•ï±ê†âÖ…ïÑà§ÅÒÅ’πëïô•πïê∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅïÕ—•µÖ—ï5•π’—ïÃËÅô•ï±ê†âïÕ—•µÖ—îà§Ä¸Å9’µâï»°ô•ï±ê†âïÕ—•µÖ—îà§§ÄËÅ’πëïô•πïê∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ¡±Öππïë–ËÅ•πÕ—Öπ–†â¡±Ö∏à§∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅë’ï–ËÅ•πÕ—Öπ–†âë’îà§∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ∞Å9’µâï»°ô•ï±ê†â…ï¡ïÖ–à§§∞Å9’µâï»°ô•ï±ê†âçΩ’π–à§§§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙÅçÖ—ç†ÅÏ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ›Ö…∏†(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄâ°ΩΩÕîÅÑÅŸÖ±•êÅQÖ±±•π∏Å—•µîÅΩ’—Õ•ëîÅ—°îÅÕ≠•¡¡ïêÅΩ»Å…ï¡ïÖ—ïêÅ°Ω’»∏à∞(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ§Ï(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÙ(ÄÄÄÄÄÄÄÄÄÄÄÅıÙ(ÄÄÄÄÄÄÄÄÄÄ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒë•ÿÅç±ÖÕÕ9ÖµîÙââÖ»à¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ†»¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌïë•–π…ïŸ•Õ•Ω∏Ä¸Äâë•–àÄËÄâ9ï‹âÙÅÌïë•–πïŸïπ–Ä¸ÄâïŸïπ–àÄËÄâ—ÖÕ¨âÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ†»¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—Â¡îÙââ’——Ω∏à(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ…•Ñµ±Öâï∞Ùâ±ΩÕîà(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅΩ¡ï∏°π’±∞•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ`Äº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅQ•—±î(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅπÖµîÙâ—•—±îà(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÖ’—ΩΩç’Ã(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅëïôÖ’±—YÖ±’îıÌïë•–π—•—±ïÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ…ï≈’•…ïê(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅµÖ·1ïπù—†ıÏƒ‡¡Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÅÏÖïë•–πïŸïπ–ÄòòÄ†(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌïë•–πµΩŸïÃÄ¯ÙÄ»Ä¸ÄâQ…‰ÅÑÅÕµÖ±±ï»ÅÕ—ï¿àÄËÄâ9ï·–ÅÕ—ï¿âÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅπÖµîÙâÕ—ï¿àÅëïôÖ’±—YÖ±’îıÌïë•–ππï·—M—ï¿Ä¸¸ÄàâÙÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄ•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌïë•–πïŸïπ–Ä¸Äâ•·ïêÅ—•µîàÄËÄâA±ÖππïêÅÕ—Ö…–âÙÉ
+‹ÅQÖ±±•π∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—Â¡îÙâëÖ—ï—•µîµ±ΩçÖ∞à(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ…ï≈’•…ïêıÌïë•–πïŸïπ—Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅπÖµîÙâ¡±Ö∏à(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅëïôÖ’±—YÖ±’îıÌ±ΩçÖ∞°ïë•–π¡±Öππïë–•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÅÏÖïë•–πïŸïπ–ÄòòÄ†(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅïÖë±•πîÉ
+‹ÅQÖ±±•π∏(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅ—Â¡îÙâëÖ—ï—•µîµ±ΩçÖ∞à(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅπÖµîÙâë’îà(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅëïôÖ’±—YÖ±’îıÌ±ΩçÖ∞°ïë•–πë’ï–•Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄ•Ù(ÄÄÄÄÄÄÄÄÄÄÄÅÏÖïë•–πïŸïπ–ÄòòÄ†(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒëï—Ö•±ÃÅç±ÖÕÕ9ÖµîÙâ—ÖÕ¨µô•ï±ëÃàÅΩ¡ï∏ıÏÑÑ°ïë•–πÖ…ïÑÅÒÅïë•–πïÕ—•µÖ—ï5•π’—ïÃ•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒÕ’µµÖ…‰˘…ïÑÅÖπêÅïÕ—•µÖ—îΩÕ’µµÖ…‰¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘…ïÑ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅπÖµîÙâÖ…ïÑàÅµÖ·1ïπù—†ıÏÿ¡ÙÅëïôÖ’±—YÖ±’îıÌïë•–πÖ…ïÑÄ¸¸ÄàâÙÅ¡±Öçï°Ω±ëï»ÙâM—’ë‰∞Å°Ωµî∞Å›Ω…ØäòàÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘Õ—•µÖ—îÅ•∏Åµ•π’—ïÃ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅπÖµîÙâïÕ—•µÖ—îàÅ—Â¡îÙâπ’µâï»àÅ•π¡’—5ΩëîÙâπ’µï…•åàÅµ•∏ÙàƒàÅÕ—ï¿Ùàƒà(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅëïôÖ’±—YÖ±’îıÌïë•–πïÕ—•µÖ—ï5•π’—ïÃÄ¸¸ÄàâÙÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩëï—Ö•±Ã¯(ÄÄÄÄÄÄÄÄÄÄÄÄ•Ù(ÄÄÄÄÄÄÄÄÄÄÄÅÏÖïë•–πïŸïπ–ÄòòÄÖïë•–π…ïŸ•Õ•Ω∏ÄòòÄ†(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒë•ÿÅç±ÖÕÕ9ÖµîÙâ…ï¡ïÖ–à¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘Iï¡ïÖ–(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒÕï±ïç–ÅπÖµîÙâ…ï¡ïÖ–àÅëïôÖ’±—YÖ±’îÙà¿à¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒΩ¡—•Ω∏ÅŸÖ±’îÙà¿à˘=πçîΩΩ¡—•Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒΩ¡—•Ω∏ÅŸÖ±’îÙàƒà˘Ö•±‰ΩΩ¡—•Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒΩ¡—•Ω∏ÅŸÖ±’îÙà‹à˘]ïï≠±‰ΩΩ¡—•Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩÕï±ïç–¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ±Öâï∞˘QΩ—Ö∞ÅΩçç’……ïπçïÃÄ†ÀäL‘»§(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒ•π¡’–ÅπÖµîÙâçΩ’π–àÅ—Â¡îÙâπ’µâï»àÅÕ—ï¿ÙâÖπ‰àÅëïôÖ’±—YÖ±’îÙà–àº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩ±Öâï∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅÌÕï…•ïÕA…ïŸ•ï‹ÄòòÄÒÕµÖ±∞Å…Ω±îÙâÕ—Ö—’Ãà˘ÌÕï…•ïÕA…ïŸ•ï›ÙΩÕµÖ±∞˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒÕµÖ±∞˘Öç†ÅΩçç’……ïπçîÅçÖ∏ÅâîÅïë•—ïêÅÖπêÅçΩµ¡±ï—ïêÅÕï¡Ö…Ö—ï±‰∏ΩÕµÖ±∞¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄÄÄÄÄÄÄÄÄ•Ù(ÄÄÄÄÄÄÄÄÄÄÄÅÌï……Ω»ÄòòÄÒ¿Å…Ω±îÙâÖ±ï…–à˘Ìï……Ω…ÙΩ¿˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Åç±ÖÕÕ9ÖµîÙâ¡…•µÖ…‰à˘MÖŸîΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÅÌïë•–π…ïŸ•Õ•Ω∏Ä¯Ä¿ÄòòÄÒë•ÿÅç±ÖÕÕ9ÖµîÙâÖç—•ΩπÃÅëï±ï—îà¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅΩπ±•ç¨ıÏ†§ÄÙ¯Åë•ÕçÖ…ê°ïë•–•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒQ…ÖÕ†»ÅÕ•ÈîıÏƒŸÙÄº¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅï±ï—îÅÌïë•–πïŸïπ–Ä¸ÄâïŸïπ–àÄËÄâ—ÖÕ¨âÙ(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÅÏÖïë•–πëΩπîÄòòÅÕï…•ïÕ…Ω¥°…Ω›Ã∞Åïë•–§π±ïπù—†Ä¯ÄƒÄòòÄÒâ’——Ω∏Å—Â¡îÙââ’——Ω∏àÅΩπ±•ç¨ıÏ†§ÄÙ¯Åë•ÕçÖ…ê°ïë•–∞Å—…’î•Ù¯(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÅï±ï—îÅ—°•ÃÅÖπêÅÌÕï…•ïÕ…Ω¥°…Ω›Ã∞Åïë•–§π±ïπù—†Ä¥Ä≈ÙÅ±Ö—ï»(ÄÄÄÄÄÄÄÄÄÄÄÄÄÄΩâ’——Ω∏˘Ù(ÄÄÄÄÄÄÄÄÄÄÄÄΩë•ÿ˘Ù(ÄÄÄÄÄÄÄÄÄÄΩôΩ…¥¯(ÄÄÄÄÄÄÄÄ•Ù(ÄÄÄÄÄÄΩë•Ö±Ωú¯(ÄÄÄÄº¯(ÄÄ§Ï(ÄÅô’πç—•Ω∏ÅΩ…ëï»°ÑËÅÖ±ïπëÖ…π—…‰∞ÅàËÅÖ±ïπëÖ…π—…‰§ÅÏ(ÄÄÄÅ•òÄ†ÖÑπ¡±Öππïë–ÅÒÄÖàπ¡±Öππïë–§Å…ï—’…∏Å9’µâï»†ÑÖÑπ¡±Öππïë–§Ä¥Å9’µâï»†ÑÖàπ¡±Öππïë–§Ï(ÄÄÄÅ…ï—’…∏ÅÑπ¡±Öππïë–Ñπ±ΩçÖ±ïΩµ¡Ö…î°àπ¡±Öππïë–Ñ§Ï(ÄÅÙ(ÄÅô’πç—•Ω∏Åâ±Ωç¨°–ËÅÖ±ïπëÖ…π—…‰§ÅÏ(ÄÄÄÅ•òÄ°–π•êπÕ—Ö…—Õ]•—††â•µ¡Ω…–Ëà§§Å…ï—’…∏Ä†(ÄÄÄÄÄÄÒë•ÿÅç±ÖÕÕ9ÖµîÙââ±Ωç¨Åô•·ïêàÅ≠ï‰ıÌ–π•ëÙ¯(ÄÄÄÄÄÄÄÄÒÕµÖ±∞˘Ì–πÖ±±Ö‰Ä¸Äâ±∞ÅëÖ‰àÄËÅ—•µï-ï‰°–π¡±Öππïë–Ñ•ÙÉ
+‹ÅIïÖêÅΩπ±‰ΩÕµÖ±∞˘Ì–π—•—±ïÙ(ÄÄÄÄÄÄΩë•ÿ¯(ÄÄÄÄ§Ï(ÄÄÄÅ…ï—’…∏Ä†(ÄÄÄÄÄÄÒâ’——Ω∏(ÄÄÄÄÄÄÄÅ≠ï‰ıÌ–π•ëÙ(ÄÄÄÄÄÄÄÅç±ÖÕÕ9ÖµîıÏ(ÄÄÄÄÄÄÄÄÄÄââ±Ωç¨ÄàÄ¨Ä°–πïŸïπ–Ä¸Äâô•·ïêÄàÄËÄàà§Ä¨Ä°–πëΩπîÄ¸ÄâëΩπîàÄËÄàà§(ÄÄÄÄÄÄÄÅÙ(ÄÄÄÄÄÄÄÅΩπ±•ç¨ıÏ†§ÄÙ¯ÅΩ¡ï∏°–•Ù(ÄÄÄÄÄÄ¯(ÄÄÄÄÄÄÄÄÒÕµÖ±∞¯(ÄÄÄÄÄÄÄÄÄÅÌ–πïŸïπ–Ä¸ÄÒ1Ωç≠-ïÂ°Ω±îÅÕ•ÈîıÏƒÕÙÄº¯ÄËÅπ’±±ÙÅÌ—•µï-ï‰°–π¡±Öππïë–Ñ•Ù(ÄÄÄÄÄÄÄÄΩÕµÖ±∞¯(ÄÄÄÄÄÄÄÅÌ–π—•—±ïÙ(ÄÄÄÄÄÄΩâ’——Ω∏¯(ÄÄÄÄ§Ï(ÄÅÙ)Ù(ººÅIïÖêÅΩπçîÅâïôΩ…îÅÕ—Ö…—•πú∞ÅÕºÅëÖµÖùïêÅΩ»Åâ±Ωç≠ïêÅÕ—Ω…ÖùîÅπïŸï»Å±ïÖŸïÃÅÖ∏Åïµ¡—‰Å¡Öùî∏)ô’πç—•Ω∏ÅëÖµÖùïê†§ÅÏ(ÄÅ—…‰ÅÏ(ÄÄÄÅçΩπÕ–Å…Ö‹ÄÙÅ±ΩçÖ±M—Ω…Öùîπùï—%—ï¥°≠ï‰§Ï(ÄÄÄÅ—…‰ÅÏÅ•òÄ°…Ö‹§Å…ïÖëÖâ±î°…Ö‹§ÏÅÙ(ÄÄÄÅçÖ—ç†ÅÏÅ…ï—’…∏ÅÏÅ…Ö‹ÅÙÏÅÙ(ÄÅÙÅçÖ—ç†ÅÏÅ…ï—’…∏ÅÏÅ…Ö‹ËÅπ’±∞ÅÙÏÅÙ)Ù)çΩπÕ–Å¡…Ωâ±ï¥ÄÙÅëÖµÖùïê†§Ï)ç…ïÖ—ïIΩΩ–°ëΩç’µïπ–πùï—±ïµïπ—	Â%ê†â…ΩΩ–à§Ñ§π…ïπëï»†(ÄÅ¡…Ωâ±ï¥Ä¸ÄÒIïçΩŸï…‰ÅÕ—Ω…Öùï-ï‰ıÌ≠ïÂÙÅ…Ö‹ıÌ¡…Ωâ±ï¥π…Ö›Ùº¯ÄËÄÒ¡¿Äº¯§Ï()•òÄ°•µ¡Ω…–πµï—ÑπïπÿπAI=ÄòòÄâÕï…Ÿ•çï]Ω…≠ï»àÅ•∏ÅπÖŸ•ùÖ—Ω»§ÅÏ(ÄÅπÖŸ•ùÖ—Ω»πÕï…Ÿ•çï]Ω…≠ï»π…ïù•Õ—ï»†àΩÕ‹π©Ãà§πçÖ—ç†††§ÄÙ¯ÅÏ(ÄÄÄÅçΩπÕΩ±îπ›Ö…∏†âÖÂµÖ…¨ÅçΩ’±êÅπΩ–ÅïπÖâ±îÅΩôô±•πîÅÕ—Ö…—’¿∏à§Ï(ÄÅÙ§Ï)Ù(
