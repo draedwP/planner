@@ -32,3 +32,13 @@ test("offline verification explains browsers without service workers", async () 
     else delete (globalThis as {navigator?: unknown}).navigator;
   }
 });
+
+test("offline verification has the same fallback without navigator", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  try {
+    delete (globalThis as {navigator?: unknown}).navigator;
+    await assert.rejects(verifyOffline(false), /Offline access is not supported in this browser/);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+  }
+});

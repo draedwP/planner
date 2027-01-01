@@ -1,5 +1,6 @@
 export async function verifyOffline(repair: boolean): Promise<boolean> {
-  if (!("serviceWorker" in navigator)) throw Error("Offline access is not supported in this browser");
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator))
+    throw Error("Offline access is not supported in this browser");
   const serviceWorker = navigator.serviceWorker;
   const registration = serviceWorker.controller ? undefined : await serviceWorker.ready;
   const worker = serviceWorker.controller ?? registration?.active;
