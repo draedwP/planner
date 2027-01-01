@@ -863,3 +863,12 @@ CODEX BACKUP RESTORE RECOVERY, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review BackupFile restore failure handling on PR #70 when available.
+
+
+CODEX CLEAR PAIRING CODE, 2027-01-01
+- After successful one-time device pairing, the sign-in code is immediately cleared from the form state to reduce accidental reuse or exposure.
+- Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review one-time code lifecycle on PR #70 when available.
