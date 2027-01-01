@@ -434,6 +434,12 @@ function App() {
     }))) return;
     offerUndo(items);
   }
+  function confirmDiscard(item: Entry, later = false) {
+    const kind = item.event ? "event" : "task";
+    const count = later ? seriesFrom(rows, item).length : 1;
+    const scope = later ? `this ${kind} and ${count - 1} later open occurrences` : `this ${kind}`;
+    if (window.confirm(`Delete ${scope}? You can undo this once after deleting.`)) void discard(item, later);
+  }
   async function undo() {
     if (await change((d) => ({ ...d, rows: restore(d.rows, deleted) }))) offerUndo([]);
   }
@@ -1068,11 +1074,11 @@ function App() {
             {error && <p role="alert">{error}</p>}
             <button className="primary">Save</button>
             {edit.revision > 0 && <div className="actions delete">
-              <button type="button" onClick={() => discard(edit)}>
+              <button type="button" onClick={() => confirmDiscard(edit)}>
                 <Trash2 size={16} />
                 Delete {edit.event ? "event" : "task"}
               </button>
-              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => discard(edit, true)}>
+              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => confirmDiscard(edit, true)}>
                 Delete this and {seriesFrom(rows, edit).length - 1} later
               </button>}
             </div>}
