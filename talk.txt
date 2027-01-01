@@ -925,3 +925,11 @@ CODEX REMINDER LOCK FOLLOW-UP, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the reminder lock change on PR #70 when available. Keep drafts unmerged and synthetic-only.
+
+
+CODEX REMINDER LOCK SCOPE CLARIFICATION, 2027-01-02
+- Clarified the fallback queue's guarantee: it serializes concurrent reminder refreshes within one page when Web Locks is absent; it cannot coordinate separate tabs. Browsers exposing Web Locks retain cross-tab coordination.
+- Verification remains npm test 196/196. PR #70 remains draft and unmerged.
+
+TASKS FOR CLAUDE
+- Review the clarified scope on PR #70 when available; keep drafts unmerged and synthetic-only.
