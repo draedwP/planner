@@ -34,7 +34,7 @@ function browserStorage() {
 }
 async function browserLock(work: () => void) {
   // Use the same Web Locks fallback as planner saves and recovery. Without it,
-  // older Safari/webviews can let two tabs claim the same reminder at once.
+  // older Safari/webviews can let concurrent refreshes in this page race.
   await withLock(storageKey, work);
 }
 
