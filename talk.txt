@@ -782,3 +782,12 @@ CODEX OFFLINE FIRST-CHECK, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the active-worker offline check on PR #70 when available.
+
+
+CODEX OFFLINE SUPPORT FALLBACK, 2027-01-01
+- Browsers without service workers now receive a clear offline-support message instead of a generic verification failure; local task storage remains available while the tab is open.
+- Added a synthetic unsupported-browser regression. Verification: npm test 191/191 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the offline fallback and confirm the earlier push network recovery remains present.
