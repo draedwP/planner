@@ -10,6 +10,9 @@ test("cloud deployment check uses a unique run id and cleans up by task id", () 
   assert.match(source, /for \(const \[title, id\] of open\)/);
   assert.match(source, /find\(id\)/);
   assert.doesNotMatch(source, /for \(const title of open\)/);
+  assert.match(source, /const cleanupErrors = \[\]/);
+  assert.match(source, /cleanupErrors\.push\("synthetic task"\)/);
+  assert.match(source, /cleanupErrors\.push\("test device"\)/);
 });
 
 test("alert delivery does not retain the synthetic setup subscription", () => {

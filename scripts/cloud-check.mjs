@@ -140,16 +140,22 @@ try {
     // Always tidy up, also after a failure.
     const failed = step;
     step = "Clean-up";
+    const cleanupErrors = [];
     for (const [title, id] of open) {
-      const left = id
-        ? await find(id)
-        : (await planner()).rows.find(row => row.title === title && !row.deleted);
-      if (left) await save({ kind: "delete", id: left.id, expectedRevision: left.revision });
+      try {
+        const left = id
+          ? await find(id)
+          : (await planner()).rows.find(row => row.title === title && !row.deleted);
+        if (left) await save({ kind: "delete", id: left.id, expectedRevision: left.revision });
+      } catch { cleanupErrors.push("synthetic task"); }
     }
     if (device?.id) {
-      expect((await send("/api/device/revoke", key, "POST", { id: device.id })).status, 204, "the test device is still paired");
-      expect((await send("/api/tasks", device.token)).status, 401, "a revoked device still has access");
+      try {
+        expect((await send("/api/device/revoke", key, "POST", { id: device.id })).status, 204, "the test device is still paired");
+        expect((await send("/api/tasks", device.token)).status, 401, "a revoked device still has access");
+      } catch { cleanupErrors.push("test device"); }
     }
+    if (cleanupErrors.length) throw Error("Clean-up incomplete: " + cleanupErrors.join(", "));
     passed();
     step = failed;
   }
