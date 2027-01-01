@@ -800,3 +800,12 @@ CODEX PUSH ERROR CLASSIFICATION, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the push error classification when available.
+
+
+CODEX CLOUD CLEANUP SAFETY, 2027-01-01
+- Cloud smoke-check cleanup now attempts every synthetic task and the paired test device independently; one transient failure cannot stop the remaining cleanup.
+- The check reports an explicit cleanup summary if anything remains. Added synthetic source coverage. Verification: npm test 191/191 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the best-effort cleanup behavior on PR #70 when available.
