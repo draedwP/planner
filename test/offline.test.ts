@@ -21,3 +21,14 @@ test("offline verification can use an active worker before the page is controlle
     else delete (globalThis as {navigator?: unknown}).navigator;
   }
 });
+
+test("offline verification explains browsers without service workers", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  try {
+    await assert.rejects(verifyOffline(false), /Offline access is not supported in this browser/);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete (globalThis as {navigator?: unknown}).navigator;
+  }
+});

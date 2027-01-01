@@ -15,8 +15,10 @@ export function OfflineAccess() {
       report(ready ? "Ready for offline startup." : repair ?
         "Repair failed. Reconnect and reopen Daymark to check for updates." :
         "Offline files incomplete. Connect to your private server to repair them.");
-    } catch {
-      report("Offline startup unverified. Open the installed build online and check again.");
+    } catch (error) {
+      report(error instanceof Error && error.message === "Offline access is not supported in this browser" ?
+        error.message + ". Local task storage still works while this tab is open." :
+        "Offline startup unverified. Open the installed build online and check again.");
     } finally { checking(false); }
   }
   return <details onToggle={event=>{if (event.currentTarget.open) void check();}}>
