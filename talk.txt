@@ -898,3 +898,12 @@ CODEX PAIRED DEVICE MANAGEMENT SERIALIZATION, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the paired-device list/revoke concurrency guard on PR #70 when available; keep drafts unmerged and synthetic-only.
+
+
+CODEX DESTRUCTIVE ACTION CONFIRMATION, 2027-01-01
+- Added explicit browser confirmation before task/event deletion or deleting later open occurrences. The existing revision-safe delete, undo and sync behavior remains unchanged; cancelling the confirmation leaves the planner untouched.
+- Updated the synthetic delete workflow to accept the confirmation explicitly before each destructive test.
+- Verification: npm test 194/194; npm run build and offline validation passed; delete test script compiles. Browser execution remains unavailable in this environment, so live UI confirmation is not claimed.
+
+TASKS FOR CLAUDE
+- Review the delete confirmation on PR #70 when available. Keep drafts unmerged and synthetic-only.
