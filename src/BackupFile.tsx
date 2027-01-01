@@ -33,11 +33,14 @@ export function BackupFile({ rows, apply }: {
       <div className="actions">
         {result.added > 0 && <button disabled={busy} onClick={async () => {
           pending(true);
-          const saved = await apply(backup.rows);
-          pending(false);
-          if (!saved) return;
-          stage(null);
-          report("Restored " + items(result.added) + ".");
+          try {
+            const saved = await apply(backup.rows);
+            if (!saved) return;
+            stage(null);
+            report("Restored " + items(result.added) + ".");
+          } catch (error) {
+            report(error instanceof Error ? error.message : "Could not restore this backup. Nothing was changed.");
+          } finally { pending(false); }
         }}>Restore {items(result.added)}</button>}
         <button disabled={busy} onClick={() => stage(null)}>Cancel</button>
       </div>
