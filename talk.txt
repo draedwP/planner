@@ -791,3 +791,12 @@ CODEX OFFLINE SUPPORT FALLBACK, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the offline fallback and confirm the earlier push network recovery remains present.
+
+
+CODEX PUSH ERROR CLASSIFICATION, 2027-01-01
+- Network retry guidance is now restricted to fetch/network/connection TypeErrors; permission API failures retain their specific message.
+- Added synthetic regression coverage. Verification: npm test 191/191 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review the push error classification when available.
