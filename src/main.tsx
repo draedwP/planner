@@ -76,6 +76,7 @@ import { DeadlineExport } from "./DeadlineExport.tsx";
 import { ReminderPanel } from "./ReminderPanel.tsx";
 import { timeoutSignal } from "./timeout.ts";
 import { requestException } from "./request-error.ts";
+import { withLock } from "./lock.ts";
 function reminderRows() { return read().rows; }
 function App() {
   const [data, set] = useState(read),
@@ -201,7 +202,7 @@ function App() {
     notifyTimes("");
     try {
       const shared = await publishTimes(token,{morning,evening,revision:data.shared.revision});
-      await navigator.locks.request(key,()=>{
+      await withLock(key,()=>{
         const d = read();
         if ((d.shared?.revision ?? -1)>shared.revision)
           throw Error("Another device changed the times. Sync to review.");
@@ -222,15 +223,15 @@ function App() {
     pending(true);
     try {
       // The planner lock is held only while saving, so tasks stay editable during a slow sync.
-      await navigator.locks.request(key + ".sync", async () => {
+      await withLock(key + ".sync", async () => {
         const start = read();
         let confirmed: string[] = [];
         let incoming:SharedTimes|undefined;
         const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
-          navigator.locks.request(key, () => {
+          withLock(key, () => {
             localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
           }), (slots,times) => { confirmed = slots; incoming = times; }, merge);
-        await navigator.locks.request(key, () => {
+        await withLock(key, () => {
           const d = read();
           const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
           const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
@@ -398,7 +399,7 @@ function App() {
   }, [edit]);
   async function change(fn: (d: Data) => Data) {
     try {
-      await navigator.locks.request(key, () => {
+      await withLock(key, () => {
         const current = read();
         const result = fn(current);
         const encoded = JSON.stringify(result);

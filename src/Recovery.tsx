@@ -3,6 +3,7 @@ import { BackupFile } from "./BackupFile.tsx";
 import { mergeBackup } from "./backup.ts";
 import { download } from "./download.ts";
 import type { Entry } from "./plan.ts";
+import { withLock } from "./lock.ts";
 
 // Shown instead of the planner when its saved data cannot be read. Never discards the original.
 export function Recovery({ storageKey, raw }: { storageKey: string; raw: string | null }) {
@@ -11,7 +12,7 @@ export function Recovery({ storageKey, raw }: { storageKey: string; raw: string 
   async function start(rows: Entry[]) {
     warn("");
     try {
-      await navigator.locks.request(storageKey, () => {
+      await withLock(storageKey, () => {
         const current = localStorage.getItem(storageKey);
         if (current === raw && raw !== null) {
           try { localStorage.setItem(storageKey + ".damaged." + Date.now(), raw); }

@@ -1,4 +1,5 @@
 import type { Entry } from "./plan.ts";
+import { withLock } from "./lock.ts";
 
 export const pendingKey = "daymark.pending.1";
 export type Pending = { receipt:string; digest:string; created:number };
@@ -31,7 +32,7 @@ export async function resultDigest(receipt:string, slot:string, task:Entry) {
 export async function reserve(receipt:string, slot:string, task:Entry, check:()=>void) {
   if (typeof receipt !== "string" || !hex.test(receipt)) throw Error("Invalid confirmation receipt.");
   const digest = await resultDigest(receipt,slot,task);
-  return navigator.locks.request(pendingKey,()=>{
+  return withLock(pendingKey,()=>{
     if (readPending()) throw Error("Check your pending confirmation first.");
     check();
     const record = {receipt,digest,created:Date.now()};
@@ -41,7 +42,7 @@ export async function reserve(receipt:string, slot:string, task:Entry, check:()=
 }
 
 export function release(record:Pending) {
-  return navigator.locks.request(pendingKey,()=>{
+  return withLock(pendingKey,()=>{
     const current = readPending();
     if (current?.receipt === record.receipt && current.created === record.created)
       localStorage.removeItem(pendingKey);
