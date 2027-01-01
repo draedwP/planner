@@ -1,2 +1,1126 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×½}í:-jZ.¶›­–)Ş³RòòòÇ&VfW&Væ6RG—W3Ò'f—FRö6Æ–VçB"óà¦–×÷'B²W6TVffV7BÂW6U&VbÂW6U7FFRÒg&öÒ'&V7B#°¦–×÷'B²7&VFU&ö÷BÒg&öÒ'&V7BÖFöÒö6Æ–VçB#°¦–×÷'B°¢6ÆVæF$F—2À¢7VâÀ¢Æ—7D6†V6·2À¢ÇW2À¢6†Wg&öäÆVgBÀ¢6†Wg&öå&–v‡BÀ¢6†V6²À¢Æ’À¢G&6ƒ"À¢‚À¢fÆrÀ¢Æö6´¶W–†öÆRÀ§Òg&öÒ&ÇV6–FR×&V7B#°¦–×÷'B²F”¶W’ÂF–ÖT¶W’ÂFõWF2ÂvVV´F—2ÂFDF—2Òg&öÒ"âö6ÆVæF"çG2#°¦–×÷'B²&WVBÒg&öÒ"â÷&WVBçG2#°¦–×÷'B²FVFÆ–æUF&vWBÒg&öÒ"â÷&VÖ–æFW'2÷F&vWBçG2#°¦–×÷'B²&VÖ÷fRÂ&W7F÷&RÂ6W&–W4g&öÒÂF6´FWF–Ç2ÂFöF•ÆâÂG—RVçG'’Òg&öÒ"â÷ÆâçG2#°¦–×÷'B"â÷7G–ÆRæ772#° ¦–×÷'B²ö67W'4öâÂ'6T6ÆVæF"ÂG—R6ÆVæF$VçG'’ÂG—R6æ6†÷BÒg&öÒ"âö–×÷'BçG2#°¦–×÷'B²W†6†ævRÂ&V6öæ6–ÆRÂV&Æ—6…F–ÖW2ÂG—R6†&VEF–ÖW2Òg&öÒ"â÷7–æ2çG2#°¦–×÷'B²ç7vW"ÂW&–öBÒg&öÒ"âöF–Ç’çG2#°¦–×÷'B²&VEVæF–ærÂVæF–æt¶W’Òg&öÒ"â÷VæF–ærçG2#°¦–×÷'B²6W'fW%&WÇ’Òg&öÒ"âõ6W'fW%&WÇ’çG7‚#°¦–×÷'B²&6·WæVÂÒg&öÒ"âô&6·WæVÂçG7‚#°¦–×÷'B²&V6÷fW'’Òg&öÒ"âõ&V6÷fW'’çG7‚#°¦–×÷'B²ÖW&vT&6·WÂ&VF&ÆRÒg&öÒ"âö&6·WçG2#°¦–×÷'B²öffÆ–æT66W72Òg&öÒ"âôöffÆ–æT66W72çG7‚#°¦–×÷'B²F–Ç”6&BÒg&öÒ"âôF–Ç”6&BçG7‚#°§G—RFFÒ²6†&VCó¥6†&VEF–ÖW3²föÆÆ÷só¦&ööÆVã²fW&–f–VDCó¢7G&–æs²6öæf—&ÖVCó¢7G&–æuµÓ²Ö÷&æ–æsó¢7G&–æs²WfVæ–æsó¢7G&–æs²ç7vW&VCó¢7G&–æs²7–æ6VCó¢VçG'•µÓ²6VçCó¢VçG'•µÓ²6æ6†÷Có¢6æ6†÷C²&÷w3¢VçG'•µÓ²F–ÖW#¢çVÆÂÂ²–C¢7G&–æs²VæC¢çVÖ&W"Ó²FWf–6UFö¶Vãó¢7G&–ærÓ°¦6öç7B¶W’Ò&F–Ö&²æÆö6Âã#°¦gVæ7F–öâ&VB‚“¢FF°¢6öç7B&rÒÆö6Å7F÷&vRævWD—FVÒ†¶W’“°¢–b‚&r’&WGW&â²&÷w3¢µÒÂF–ÖW#¢çVÆÂÓ°¢G'’²&WGW&â&VF&ÆR‡&r“²Ğ¢6F6‚²F‡&÷rW'&÷"‚%F†R6fVBF6·2öâF†—2FWf–6R6î(	—B&R&VBâ&VÆöBF–Ö&²Fò&V6÷fW"F†VÒâ"“²Ğ§Ğ¦gVæ7F–öâç7vW&VE6Æ÷B†FF¢FFÂ7W'&VçBÒW&–öB†æWrFFR‚’çFô•4õ7G&–ær‚’ÆFFæÖ÷&æ–ærÆFFæWfVæ–ær’’°¢&WGW&â7W'&VçBbbFFæ6öæf—&ÖVCòæ–æ6ÇVFW2†7W'&VçB’ò7W'&VçB¢FFæç7vW&VC°§Ğ¦gVæ7F–öâF—7Æ’€¢F“¢7G&–ærÀ¢÷F–öç3¢–çFÂäFFUF–ÖTf÷&ÖD÷F–öç2Ò²ÖöçFƒ¢'6†÷'B"ÂF“¢&çVÖW&–2"ÒÀ¢’°¢&WGW&âæWrFFR†F’²%C#£¢"’çFôÆö6ÆTFFU7G&–ær‚&VâÔt""Â°¢ââæ÷F–öç2À¢F–ÖU¦öæS¢%UD2"À¢Ò“°§Ğ¦gVæ7F–öâÆö6Â‡fÇVS¢7G&–ærÂçVÆÂ’°¢&WGW&âfÇVRòF”¶W’‡fÇVR’²%B"²F–ÖT¶W’‡fÇVR’¢"#°§Ğ¦gVæ7F–öâ7F×‡fÇVS¢7G&–ær’°¢&WGW&âF—7Æ’†F”¶W’‡fÇVR’’²"+r"²F–ÖT¶W’‡fÇVR“°§Ğ¦gVæ7F–öâ&Ææ²†WfVçBÒfÇ6RÂÆææVDC¢7G&–ærÂçVÆÂÒçVÆÂ“¢VçG'’°¢&WGW&â°¢–C¢7'—Fòç&æFöÕUT”B‚’À¢F—FÆS¢""À¢æW‡E7FW¢çVÆÂÀ¢&Wf—6–öã¢À¢ÆææVDBÀ¢GVTC¢çVÆÂÀ¢FöæS¢fÇ6RÀ¢Ö÷fW3¢À¢WfVçBÀ¢Ó°§Ğ¦–×÷'B²6ö6‚Òg&öÒ"âö6ö6‚ö6ö6‚çG2#°¦–×÷'B²W6…6WGF–æw2Òg&öÒ"âõW6…6WGF–æw2çG7‚#°¦–×÷'B²FVFÆ–æTW‡÷'BÒg&öÒ"âôFVFÆ–æTW‡÷'BçG7‚#°¦–×÷'B²&VÖ–æFW%æVÂÒg&öÒ"âõ&VÖ–æFW%æVÂçG7‚#°¦–×÷'B²F–ÖV÷WE6–væÂÒg&öÒ"â÷F–ÖV÷WBçG2#°¦–×÷'B²&WVW7DW†6WF–öâÒg&öÒ"â÷&WVW7BÖW'&÷"çG2#°¦gVæ7F–öâ&VÖ–æFW%&÷w2‚’²&WGW&â&VB‚’ç&÷w3²Ğ¦gVæ7F–öâ‚’°¢6öç7B¶FFÂ6WEÒÒW6U7FFR‡&VB’À¢¶æ÷rÂF–6µÒÒW6U7FFR„FFRææ÷r“°¢6öç7B·vRÂvõÒÒW6U7FFR‚%FöF’"’À¢·6VÆV7FVBÂ6VÆV7EÒÒW6U7FFR‚""“°¢6öç7B¶VF—BÂ÷VåÒÒW6U7FFSÄVçG'’ÂçVÆÃâ†çVÆÂ’À¢¶W'&÷"Âv&åÒÒW6U7FFR‚""“°¢6öç7B·&V6V—BÂ6WE&V6V—EÒÒW6U7FFR‡&VEVæF–ær“°¢W6TVffV7B‚‚“Óç°¢gVæ7F–öâWFFVB†WfVçC¥7F÷&vTWfVçB’°¢–b†WfVçBæ¶W“ÓÓ×VæF–æt¶W’ÇÂWfVçBæ¶W“ÓÓÖçVÆÂ’6WE&V6V—B‡&VEVæF–ær‚’“°¢Ğ¢v–æF÷ræFDWfVçDÆ—7FVæW"‚'7F÷&vR"ÇWFFVB“°¢&WGW&â‚“Óçv–æF÷rç&VÖ÷fTWfVçDÆ—7FVæW"‚'7F÷&vR"ÇWFFVB“°¢ÒÅµÒ“°¢6öç7B·6W&–W5&Wf–WrÂFW67&–&U6W&–W5ÒÒW6U7FFR‚""“°¢6öç7B·7–æ57FGW2Â&W÷'EÒÒW6U7FFR‚""“°¢6öç7B¶f–ÇW&RÂ6WDf–ÇW&UÒÒW6U7FFSÂ'W6VB"Â'&WG'’"Â&†—7F÷'’"ÂçVÆÃâ†çVÆÂ“°¢6öç7B¶öæÆ–æRÂ6WDöæÆ–æUÒÒW6U7FFR†æf–vF÷"æöäÆ–æR“°¢W6TVffV7B‚‚’Óâ°¢6öç7BWFFRÒ‚’Óâ6WDöæÆ–æR†æf–vF÷"æöäÆ–æR“°¢v–æF÷ræFDWfVçDÆ—7FVæW"‚&öæÆ–æR"ÇWFFR“°¢v–æF÷ræFDWfVçDÆ—7FVæW"‚&öffÆ–æR"ÇWFFR“°¢&WGW&â‚’Óâ°¢v–æF÷rç&VÖ÷fTWfVçDÆ—7FVæW"‚&öæÆ–æR"ÇWFFR“°¢v–æF÷rç&VÖ÷fTWfVçDÆ—7FVæW"‚&öffÆ–æR"ÇWFFR“°¢Ó°¢ÒÂµÒ“°¢6öç7B¶'W7’ÂVæF–æuÒÒW6U7FFR†fÇ6R“°¢6öç7B¶WFöÖF–2ÂVæ&ÆUÒÒW6U7FFR†fÇ6R“°¢6öç7B66W72ÒW6U&VcÄ…DÔÄ–çWDVÆVÖVçCâ†çVÆÂ“°¢6öç7B'Vææ–ærÒW6U&Vb†fÇ6R“°¢6öç7B·6†&–ærÂ6WE6†&–æuÒÒW6U7FFR†fÇ6R“°¢6öç7B·F–ÖTæ÷FRÂæ÷F–g•F–ÖW5ÒÒW6U7FFR‚""“°¢6öç7B·—&–ætæ÷FRÂ6WE—&–ætæ÷FUÒÒW6U7FFR‚""“°¢6öç7B·—&–æt6öFRÂ6WE—&–æt6öFUÒÒW6U7FFR‚""“°¢6öç7B·—&–æt'W7’Â6WE—&–æt'W7•ÒÒW6U7FFR†fÇ6R“°¢6öç7B¶7&VFVD6öFRÂ6†÷t6öFUÒÒW6U7FFR‚""“°¢6öç7B¶FWf–6TÆ&VÂÂ6WDFWf–6TÆ&VÅÒÒW6U7FFR‚""“°¢6öç7B¶FWf–6W2Â6WDFWf–6W5ÒÒW6U7FFSÇ&VFöæÇ’¶–C§7G&–æs²Æ&VÃ§7G&–æs²7&VFVEöC¦çVÖ&W#²&Wfö¶VEöC¦çVÖ&W'ÆçVÆÇÕµÓâ…µÒ“°¢W6TVffV7B‚‚’Óâ°¢–b‚7&VFVD6öFR’&WGW&ã°¢6öç7BF–ÖW"Òv–æF÷rç6WEF–ÖV÷WB‚‚’Óâ6†÷t6öFR‚""’Â¢có“°¢&WGW&â‚’Óâv–æF÷ræ6ÆV%F–ÖV÷WB‡F–ÖW"“°¢ÒÂ¶7&VFVD6öFUÒ“°¢W6TVffV7B‚‚’Óâ°¢–b†FFæFWf–6UFö¶Vâbb66W72æ7W'&VçBbb66W72æ7W'&VçBçfÇVR’66W72æ7W'&VçBçfÇVRÒFFæFWf–6UFö¶Vã°¢ÒÂ¶FFæFWf–6UFö¶VåÒ“°¢7–æ2gVæ7F–öâ7&VFU—&–æt6öFR‚’°¢6öç7BFö¶VâÒ66W72æ7W'&VçCòçfÇVS°¢–b‚Fö¶Vâ’&WGW&â6WE—&–ætæ÷FR‚$VçFW"F†R÷væW"¶W’&÷fR&Vf÷&R7&VF–ær6–vâÖ–â6öFRâ"“°¢–b‡—&–æt'W7’’&WGW&ã°¢6WE—&–æt'W7’‡G'VR“°¢G'’°¢6öç7B&W7öç6RÒv—BfWF6‚‚"ö’öFWf–6Rö–çf—FR"Â°¢ÖWF†öC¢%õ5B"Â†VFW'3§´WF†÷&—¦F–öã¢$&V&W""·Fö¶VçÒÂ&VF—&V7C¢&W'&÷""Â66†S¢&æò×7F÷&R"À¢6–væÃ§F–ÖV÷WE6–væÂƒc’À¢Ò“°¢–b‚&W7öç6Ræö²’F‡&÷rW'&÷"‡&W7öç6Rç7FGW3ÓÓÓCò$öæÇ’F†R÷væW"¶W’6â7&VFR6–vâÖ–â6öFW2â"¢$6÷VÆBæ÷B7&VFR6–vâÖ–â6öFRâ"“°¢6öç7B&W7VÇBÒv—B&W7öç6Ræ§6öâ‚“°¢–b‡G—Vöb&W7VÇBæ6öFRÓÒ'7G&–ær"’F‡&÷rW'&÷"‚%F†R6W'fW"&WGW&æVBâ–çfÆ–B6–vâÖ–â6öFRâ"“°¢6†÷t6öFR‡&W7VÇBæ6öFR“°¢6WE—&–ætæ÷FR‚%W6RF†—26öFRöæ6RöâF†RæWrFWf–6Râ—BW‡—&W2–âÖ–çWFW2â"“°¢Ò6F6‚†W'&÷"’²6WE—&–ætæ÷FR‡&WVW7DW†6WF–öâ†W'&÷"Â$6÷VÆBæ÷B7&VFR6–vâÖ–â6öFRâ"’“²Ğ¢f–æÆÇ’²6WE—&–æt'W7’†fÇ6R“²Ğ¢Ğ¢7–æ2gVæ7F–öâ—$FWf–6R‚’°¢6öç7B6öFRÒ—&–æt6öFRçG&–Ò‚’çFõWW$66R‚“°¢–b‚õå´Õ£"Ó•×³‡ÒBòçFW7B†6öFR’’&WGW&â6WE—&–ætæ÷FR‚$VçFW"F†R‚Ö6†&7FW"6–vâÖ–â6öFRâ"“°¢–b‡—&–æt'W7’’&WGW&ã°¢6WE—&–æt'W7’‡G'VR“°¢G'’°¢6öç7B&W7öç6RÒv—BfWF6‚‚"ö’öFWf–6R÷—""Â°¢ÖWF†öC¢%õ5B"Â†VFW'3§²$6öçFVçBÕG—R#¢&Æ–6F–öâö§6öâ'ÒÀ¢&öG“¤¥4ôâç7G&–æv–g’‡¶6öFRÆÆ&VÃ¦FWf–6TÆ&VÂçG&–Ò‚’ÇÂ$æWrFWf–6R'Ò’À¢&VF—&V7C¢&W'&÷""Â66†S¢&æò×7F÷&R"Â6–væÃ§F–ÖV÷WE6–væÂƒc’À¢Ò“°¢–b‚&W7öç6Ræö²’F‡&÷rW'&÷"‡&W7öç6Rç7FGW3ÓÓÓCò%F†—26öFR—2–çfÆ–BÂW‡—&VB÷"Ç&VG’W6VBâ"¢$6÷VÆBæ÷B—"F†—2FWf–6Râ"“°¢6öç7B&W7VÇBÒv—B&W7öç6Ræ§6öâ‚“°¢–b‡G—Vöb&W7VÇBçFö¶VâÓÒ'7G&–ær"ÇÂõå³Ó–Öe×³cGÒBòçFW7B‡&W7VÇBçFö¶Vâ’’F‡&÷rW'&÷"‚%F†R6W'fW"&WGW&æVBâ–çfÆ–BFWf–6RFö¶Vââ"“°¢–b‚v—B6†ævR†BÓâ‡²ââæBÆFWf–6UFö¶Vã§&W7VÇBçFö¶VçÒ’’’F‡&÷rW'&÷"‚$6÷VÆBæ÷B6fRF†—2FWf–6RFö¶VâÆö6ÆÇ’â"“°¢–b†66W72æ7W'&VçB’66W72æ7W'&VçBçfÇVRÒ&W7VÇBçFö¶Vã°¢6WE—&–æt6öFR‚""“°¢6WE—&–ætæ÷FR‚%F†—2FWf–6R—2—&VBâ7–æ2FòÆöB–÷W"&—fFRÆææW"â"“°¢Ò6F6‚†W'&÷"’²6WE—&–ætæ÷FR‡&WVW7DW†6WF–öâ†W'&÷"Â$6÷VÆBæ÷B—"F†—2FWf–6Râ"’“²Ğ¢f–æÆÇ’²6WE—&–æt'W7’†fÇ6R“²Ğ¢Ğ¢7–æ2gVæ7F–öâÆöDFWf–6W2‚’°¢6öç7BFö¶VâÒ66W72æ7W'&VçCòçfÇVS°¢–b‚Fö¶Vâ’&WGW&â6WE—&–ætæ÷FR‚$VçFW"F†R÷væW"¶W’öâv×Şí¢G§²ÚîÆ­yÖÖW&vT&6·W†Bç&÷w2Â&6·W’ç&÷w2Ò’—Òóà¢ÄöffÆ–æT66W72óà¢Âöfö÷FW#à¢ÂöÖ–ãà¢ÆF–Æör&Vc×¶F–ÆöwÒöä6æ6VÃ×²‚’Óâ÷Vâ†çVÆÂ—Ò&–ÖÆ&VÃÒ$VF—F÷"#à¢¶VF—Bbb€¢Æf÷&Ğ¢¶W“×¶VF—Bæ–GĞ¢öä6†ævS×¶WfVçCÓç°¢–b†VF—Bç&Wf—6–öâÇÂVF—BæWfVçBÇÂ²'Æâ"Â&GVR"Â&6÷VçB"Â'&WVB%Òæ–æ6ÇVFW2†WfVçBçF&vWBævWDGG&–'WFR‚&æÖR"’óò""’’&WGW&ã°¢v&â‚""“°¢6öç7Bf–VÆG2ÒæWrf÷&ÔFF†WfVçBæ7W'&VçEF&vWB“°¢6öç7B–çFW'fÂÒçVÖ&W"†f–VÆG2ævWB‚'&WVB"’“°¢–b‚–çFW'fÂ’&WGW&âFW67&–&U6W&–W2‚""“°¢gVæ7F–öâ–ç7FçB†æÖS§7G&–ærÂÆ&VÃ§7G&–ær’°¢6öç7BfÇVRÒ7G&–ær†f–VÆG2ævWB†æÖR’óò""“°¢–b‚fÇVR’&WGW&âçVÆÃ°¢G'’²&WGW&âFõWF2‡fÇVRç6Æ–6RƒÃ’ÇfÇVRç6Æ–6RƒÃb’“²Ğ¢6F6‚²F‡&÷rW'&÷"†Æ&VÂ²"æVVG2Væ—VRFÆÆ–æâF–ÖRâ6†ö÷6Ræ÷F†W"†÷W"â"“²Ğ¢Ğ¢G'’°¢6öç7B—FV×2Ò&WVB…µÒÂ²ââæVF—BÇF—FÆS¢%&Wf–Wr"ÇÆææVDC¦–ç7FçB‚'Æâ"Â%ÆææVB7F'B"’À¢GVTC¦–ç7FçB‚&GVR"Â$FVFÆ–æR"—ÒÆ–çFW'fÂÄçVÖ&W"†f–VÆG2ævWB‚&6÷VçB"’’“°¢6öç7BÆ7BÒ—FV×5¶—FV×2æÆVæwF‚ÓÓ°¢FW67&–&U6W&–W2†—FV×2æÆVæwF‚²"ö67W'&Væ6W2+rÆ7B7F'B"¶Æö6Â†Æ7BçÆææVDB’ç&WÆ6R‚%B"Â""’°¢†Æ7BæGVTBò"+rÆ7BFVFÆ–æR"¶Æö6Â†Æ7BæGVTB’ç&WÆ6R‚%B"Â""’¢""’²"FÆÆ–æâ"“°¢Ò6F6‚†R’°¢FW67&–&U6W&–W2†R–ç7Fæ6VöbW'&÷"òRæÖW76vR¢$6†V6²F†R66†VGVÆRâ"“°¢Ğ¢×Ğ¢öå7V&Ö—C×²†R’Óâ°¢Rç&WfVçDFVfVÇB‚“°¢6öç7Bf÷&ÒÒæWrf÷&ÔFF†Ræ7W'&VçEF&vWB“°¢6öç7Bf–VÆBÒ†³¢7G&–ær’Óâ7G&–ær†f÷&ÒævWB†²’óò""’çG&–Ò‚“°¢6öç7B–ç7FçBÒ†³¢7G&–ær’Óà¢f–VÆB†²¢òFõWF2†f–VÆB†²’ç6Æ–6RƒÂ’Âf–VÆB†²’ç6Æ–6RƒÂb’¢¢çVÆÃ°¢G'’°¢WFFR‡°¢ââæVF—BÀ¢F—FÆS¢f–VÆB‚'F—FÆR"’À¢æW‡E7FW¢f–VÆB‚'7FW"’ÇÂçVÆÂÀ¢&V¢f–VÆB‚&&V"’ÇÂVæFVf–æVBÀ¢W7F–ÖFTÖ–çWFW3¢f–VÆB‚&W7F–ÖFR"’òçVÖ&W"†f–VÆB‚&W7F–ÖFR"’’¢VæFVf–æVBÀ¢ÆææVDC¢–ç7FçB‚'Æâ"’À¢GVTC¢–ç7FçB‚&GVR"’À¢ÒÂçVÖ&W"†f–VÆB‚'&WVB"’’ÂçVÖ&W"†f–VÆB‚&6÷VçB"’’“°¢Ò6F6‚°¢v&â€¢$6†ö÷6RfÆ–BFÆÆ–æâF–ÖR÷WG6–FRF†R6¶—VB÷"&WVFVB†÷W"â"À¢“°¢Ğ¢×Ğ¢à¢ÆF—b6Æ74æÖSÒ&&"#à¢Æƒ#à¢¶VF—Bç&Wf—6–öâò$VF—B"¢$æWr'Ò¶VF—BæWfVçBò&WfVçB"¢'F6²'Ğ¢Âöƒ#à¢Æ'WGFöà¢G—SÒ&'WGFöâ ¢&–ÖÆ&VÃÒ$6Æ÷6R ¢öä6Æ–6³×²‚’Óâ÷Vâ†çVÆÂ—Ğ¢à¢Å‚óà¢Âö'WGFöãà¢ÂöF—cà¢ÆÆ&VÃà¢F—FÆP¢Æ–çW@¢æÖSÒ'F—FÆR ¢WFôfö7W0¢FVfVÇEfÇVS×¶VF—BçF—FÆWĞ¢&WV—&V@¢Ö„ÆVæwFƒ×³ƒĞ¢óà¢ÂöÆ&VÃà¢²VF—BæWfVçBbb€¢ÆÆ&VÃà¢¶VF—BæÖ÷fW2ãÒ"ò%G'’6ÖÆÆW"7FW"¢$æW‡B7FW'Ğ¢Æ–çWBæÖSÒ'7FW"FVfVÇEfÇVS×¶VF—BææW‡E7FWóò"'Òóà¢ÂöÆ&VÃà¢—Ğ¢ÆÆ&VÃà¢¶VF—BæWfVçBò$f—†VBF–ÖR"¢%ÆææVB7F'B'Ò+rFÆÆ–æà¢Æ–çW@¢G—SÒ&FFWF–ÖRÖÆö6Â ¢&WV—&VC×¶VF—BæWfVçGĞ¢æÖSÒ'Æâ ¢FVfVÇEfÇVS×¶Æö6Â†VF—BçÆææVDB—Ğ¢óà¢ÂöÆ&VÃà¢²VF—BæWfVçBbb€¢ÆÆ&VÃà¢FVFÆ–æR+rFÆÆ–æà¢Æ–çW@¢G—SÒ&FFWF–ÖRÖÆö6Â ¢æÖSÒ&GVR ¢FVfVÇEfÇVS×¶Æö6Â†VF—BæGVTB—Ğ¢óà¢ÂöÆ&VÃà¢—Ğ¢²VF—BæWfVçBbb€¢ÆFWF–Ç26Æ74æÖSÒ'F6²Öf–VÆG2"÷Vã×²†VF—Bæ&VÇÂVF—BæW7F–ÖFTÖ–çWFW2—Óà¢Ç7VÖÖ'“ä&VæBW7F–ÖFSÂ÷7VÖÖ'“à¢ÆÆ&VÃä&V¢Æ–çWBæÖSÒ&&V"Ö„ÆVæwFƒ×³cÒFVfVÇEfÇVS×¶VF—Bæ&Vóò"'ÒÆ6V†öÆFW#Ò%7GVG’Â†öÖRÂv÷&¾(
-b"óà¢ÂöÆ&VÃà¢ÆÆ&VÃäW7F–ÖFR–âÖ–çWFW0¢Æ–çWBæÖSÒ&W7F–ÖFR"G—SÒ&çVÖ&W""–çWDÖöFSÒ&çVÖW&–2"Ö–ãÒ#"7FWÒ# ¢FVfVÇEfÇVS×¶VF—BæW7F–ÖFTÖ–çWFW2óò"'Òóà¢ÂöÆ&VÃà¢ÂöFWF–Ç3à¢—Ğ¢²VF—BæWfVçBbbVF—Bç&Wf—6–öâbb€¢ÆF—b6Æ74æÖSÒ'&WVB#à¢ÆÆ&VÃå&WV@¢Ç6VÆV7BæÖSÒ'&WVB"FVfVÇEfÇVSÒ##à¢Æ÷F–öâfÇVSÒ##äöæ6SÂö÷F–öãà¢Æ÷F–öâfÇVSÒ##äF–Ç“Âö÷F–öãà¢Æ÷F–öâfÇVSÒ#r#åvVV¶Ç“Âö÷F–öãà¢Â÷6VÆV7Cà¢ÂöÆ&VÃà¢ÆÆ&VÃåF÷FÂö67W'&Væ6W2ƒ.(	3S"¢Æ–çWBæÖSÒ&6÷VçB"G—SÒ&çVÖ&W""7FWÒ&ç’"FVfVÇEfÇVSÒ#B"óà¢ÂöÆ&VÃà¢·6W&–W5&Wf–WrbbÇ6ÖÆÂ&öÆSÒ'7FGW2#ç·6W&–W5&Wf–WwÓÂ÷6ÖÆÃçĞ¢Ç6ÖÆÃäV6‚ö67W'&Væ6R6â&RVF—FVBæB6ö×ÆWFVB6W&FVÇ’ãÂ÷6ÖÆÃà¢ÂöF—cà¢—Ğ¢¶W'&÷"bbÇ&öÆSÒ&ÆW'B#ç¶W'&÷'ÓÂ÷çĞ¢Æ'WGFöâ6Æ74æÖSÒ'&–Ö'’#å6fSÂö'WGFöãà¢¶VF—Bç&Wf—6–öââbbÆF—b6Æ74æÖSÒ&7F–öç2FVÆWFR#à¢Æ'WGFöâG—SÒ&'WGFöâ"öä6Æ–6³×²‚’ÓâF—66&B†VF—B—Óà¢ÅG&6ƒ"6—¦S×³gÒóà¢FVÆWFR¶VF—BæWfVçBò&WfVçB"¢'F6²'Ğ¢Âö'WGFöãà¢²VF—BæFöæRbb6W&–W4g&öÒ‡&÷w2ÂVF—B’æÆVæwF‚âbbÆ'WGFöâG—SÒ&'WGFöâ"öä6Æ–6³×²‚’ÓâF—66&B†VF—BÂG'VR—Óà¢FVÆWFRF†—2æB·6W&–W4g&öÒ‡&÷w2ÂVF—B’æÆVæwF‚ÒÒÆFW ¢Âö'WGFöãçĞ¢ÂöF—cçĞ¢Âöf÷&Óà¢—Ğ¢ÂöF–Æösà¢Âóà¢“°¢gVæ7F–öâ÷&FW"†¢6ÆVæF$VçG'’Â#¢6ÆVæF$VçG'’’°¢–b‚çÆææVDBÇÂ"çÆææVDB’&WGW&âçVÖ&W"‚çÆææVDB’ÒçVÖ&W"‚"çÆææVDB“°¢&WGW&âçÆææVDBæÆö6ÆT6ö×&R†"çÆææVDB“°¢Ğ¢gVæ7F–öâ&Æö6²‡C¢6ÆVæF$VçG'’’°¢–b‡Bæ–Bç7F'G5v—F‚‚&–×÷'C¢"’’&WGW&â€¢ÆF—b6Æ74æÖSÒ&&Æö6²f—†VB"¶W“×·Bæ–GÓà¢Ç6ÖÆÃç·BæÆÄF’ò$ÆÂF’"¢F–ÖT¶W’‡BçÆææVDB—Ò+r&VBöæÇ“Â÷6ÖÆÃç·BçF—FÆWĞ¢ÂöF—cà¢“°¢&WGW&â€¢Æ'WGFöà¢¶W“×·Bæ–GĞ¢6Æ74æÖS×°¢&&Æö6²"²‡BæWfVçBò&f—†VB"¢""’²‡BæFöæRò&FöæR"¢""¢Ğ¢öä6Æ–6³×²‚’Óâ÷Vâ‡B—Ğ¢à¢Ç6ÖÆÃà¢·BæWfVçBòÄÆö6´¶W–†öÆR6—¦S×³7Òóâ¢çVÆÇÒ·F–ÖT¶W’‡BçÆææVDB—Ğ¢Â÷6ÖÆÃà¢·BçF—FÆWĞ¢Âö'WGFöãà¢“°¢Ğ§Ğ¢òò&VBöæ6R&Vf÷&R7F'F–ærÂ6òFÖvVB÷"&Æö6¶VB7F÷&vRæWfW"ÆVfW2âV×G’vRà¦gVæ7F–öâFÖvVB‚’°¢G'’°¢6öç7B&rÒÆö6Å7F÷&vRævWD—FVÒ†¶W’“°¢G'’²–b‡&r’&VF&ÆR‡&r“²Ğ¢6F6‚²&WGW&â²&rÓ²Ğ¢Ò6F6‚²&WGW&â²&s¢çVÆÂÓ²Ğ§Ğ¦6öç7B&ö&ÆVÒÒFÖvVB‚“°¦7&VFU&ö÷B†Fö7VÖVçBævWDVÆVÖVçD'”–B‚'&ö÷B"’’ç&VæFW"€¢&ö&ÆVÒòÅ&V6÷fW'’7F÷&vT¶W“×¶¶W—Ò&s×·&ö&ÆVÒç&wÒóâ¢Äóâ“° ¦–b†–×÷'BæÖWFæVçbå$ôBbb'6W'f–6Uv÷&¶W""–âæf–vF÷"’°¢æf–vF÷"ç6W'f–6Uv÷&¶W"ç&Vv—7FW"‚"÷7ræ§2"’æ6F6‚‚‚’Óâ°¢6öç6öÆRçv&â‚$F–Ö&²6÷VÆBæ÷BVæ&ÆRöffÆ–æR7F'GWâ"“°¢Ò“°§Ğ
+/// <reference types="vite/client" />
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  CalendarDays,
+  Sun,
+  ListChecks,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Play,
+  Trash2,
+  X,
+  Flag,
+  LockKeyhole,
+} from "lucide-react";
+import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
+import { repeat } from "./repeat.ts";
+import { deadlineTarget } from "./reminders/target.ts";
+import { remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
+import "./style.css";
+
+import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
+import { exchange, reconcile, publishTimes, type SharedTimes } from "./sync.ts";
+import { answer, period } from "./daily.ts";
+import { readPending, pendingKey } from "./pending.ts";
+import { ServerReply } from "./ServerReply.tsx";
+import { BackupPanel } from "./BackupPanel.tsx";
+import { Recovery } from "./Recovery.tsx";
+import { mergeBackup, readable } from "./backup.ts";
+import { OfflineAccess } from "./OfflineAccess.tsx";
+import { DailyCard } from "./DailyCard.tsx";
+type Data = { shared?:SharedTimes; follow?:boolean; verifiedAt?: string; confirmed?: string[]; morning?: string; evening?: string; answered?: string; synced?: Entry[]; sent?: Entry[]; snapshot?: Snapshot; rows: Entry[]; timer: null | { id: string; end: number }; deviceToken?: string };
+const key = "daymark.local.1";
+function read(): Data {
+  const raw = localStorage.getItem(key);
+  if (!raw) return { rows: [], timer: null };
+  try { return readable(raw); }
+  catch { throw Error("The saved tasks on this device canâ€™t be read. Reload Daymark to recover them."); }
+}
+function answeredSlot(data: Data, current = period(new Date().toISOString(),data.morning,data.evening)) {
+  return current && data.confirmed?.includes(current) ? current : data.answered;
+}
+function display(
+  day: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
+) {
+  return new Date(day + "T12:00Z").toLocaleDateString("en-GB", {
+    ...options,
+    timeZone: "UTC",
+  });
+}
+function local(value: string | null) {
+  return value ? dayKey(value) + "T" + timeKey(value) : "";
+}
+function stamp(value: string) {
+  return display(dayKey(value)) + " Â· " + timeKey(value);
+}
+function blank(event = false, plannedAt: string | null = null): Entry {
+  return {
+    id: crypto.randomUUID(),
+    title: "",
+    nextStep: null,
+    revision: 0,
+    plannedAt,
+    dueAt: null,
+    done: false,
+    moves: 0,
+    event,
+  };
+}
+import { coach } from "./coach/coach.ts";
+import { PushSettings } from "./PushSettings.tsx";
+import { DeadlineExport } from "./DeadlineExport.tsx";
+import { ReminderPanel } from "./ReminderPanel.tsx";
+import { timeoutSignal } from "./timeout.ts";
+import { requestException } from "./request-error.ts";
+function reminderRows() { return read().rows; }
+function App() {
+  const [data, set] = useState(read),
+    [now, tick] = useState(Date.now);
+  const [page, go] = useState("Today"),
+    [selected, select] = useState("");
+  const [edit, open] = useState<Entry | null>(null),
+    [error, warn] = useState("");
+  const [receipt, setReceipt] = useState(readPending);
+  useEffect(()=>{
+    function updated(event:StorageEvent) {
+      if (event.key===pendingKey || event.key===null) setReceipt(readPending());
+    }
+    window.addEventListener("storage",updated);
+    return ()=>window.removeEventListener("storage",updated);
+  },[]);
+  const [seriesPreview, describeSeries] = useState("");
+  const [syncStatus, report] = useState("");
+  const [failure, setFailure] = useState<"paused" | "retry" | "history" | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    return () => {
+      window.removeEventListener("online",update);
+      window.removeEventListener("offline",update);
+    };
+  }, []);
+  const [busy, pending] = useState(false);
+  const [automatic, enable] = useState(false);
+  const access = useRef<HTMLInputElement>(null);
+  const running = useRef(false);
+  const [sharing, setSharing] = useState(false);
+  const [timeNote, notifyTimes] = useState("");
+  const [pairingNote, setPairingNote] = useState("");
+  const [pairingCode, setPairingCode] = useState("");
+  const [pairingBusy, setPairingBusy] = useState(false);
+  const [createdCode, showCode] = useState("");
+  const [deviceLabel, setDeviceLabel] = useState("");
+  const [devices, setDevices] = useState<readonly {id:string; label:string; created_at:number; revoked_at:number|null}[]>([]);
+  useEffect(() => {
+    if (!createdCode) return;
+    const timer = window.setTimeout(() => showCode(""), 10 * 60_000);
+    return () => window.clearTimeout(timer);
+  }, [createdCode]);
+  useEffect(() => {
+    if (data.deviceToken && access.current && !access.current.value) access.current.value = data.deviceToken;
+  }, [data.deviceToken]);
+  async function createPairingCode() {
+    const token = access.current?.value;
+    if (!token) return setPairingNote("Enter the owner key above before creating a sign-in code.");
+    if (pairingBusy) return;
+    setPairingBusy(true);
+    try {
+      const response = await fetch("/api/device/invite", {
+        method:"POST", headers:{Authorization:"Bearer "+token}, redirect:"error", cache:"no-store",
+        signal:timeoutSignal(6000),
+      });
+      if (!response.ok) throw Error(response.status===401 ? "Only the owner key can create sign-in codes." : "Could not create a sign-in code.");
+      const result = await response.json();
+      if (typeof result.code !== "string") throw Error("The server returned an invalid sign-in code.");
+      showCode(result.code);
+      setPairingNote("Use this code once on the new device. It expires in 10 minutes.");
+    } catch (error) { setPairingNote(requestException(error, "Could not create a sign-in code.")); }
+    finally { setPairingBusy(false); }
+  }
+  async function pairDevice() {
+    const code = pairingCode.trim().toUpperCase();
+    if (!/^[A-Z2-9]{8}$/.test(code)) return setPairingNote("Enter the 8-character sign-in code.");
+    if (pairingBusy) return;
+    setPairingBusy(true);
+    try {
+      const response = await fetch("/api/device/pair", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({code,label:deviceLabel.trim() || "New device"}),
+        redirect:"error", cache:"no-store", signal:timeoutSignal(6000),
+      });
+      if (!response.ok) throw Error(response.status===401 ? "This code is invalid, expired or already used." : "Could not pair this device.");
+      const result = await response.json();
+      if (typeof result.token !== "string" || !/^[0-9a-f]{64}$/.test(result.token)) throw Error("The server returned an invalid device token.");
+      if (!await change(d => ({...d,deviceToken:result.token}))) throw Error("Could not save this device token locally.");
+      if (access.current) access.current.value = result.token;
+      setPairingCode("");
+      setPairingNote("This device is paired. Sync to load your private planner.");
+    } catch (error) { setPairingNote(requestException(error, "Could not pair this device.")); }
+    finally { setPairingBusy(false); }
+  }
+  async function loadDevices() {
+    const token = access.current?.value;
+    if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
+    if (pairingBusy) return;
+    setPairingBusy(true);
+    try {
+      const response = await fetch("/api/device/list", {headers:{Authorization:"Bearer "+token},redirect:"error",cache:"no-store",signal:timeoutSignal(6000)});
+      if (!response.ok) throw Error("Only the owner device can manage paired devices.");
+      const result = await response.json();
+      if (!Array.isArray(result.devices)) throw Error("The server returned an invalid device list.");
+      setDevices(result.devices);
+      setPairingNote("Paired devices refreshed.");
+    } catch (error) { setPairingNote(requestException(error, "Could not load paired devices.")); }
+    finally { setPairingBusy(false); }
+  }
+  async function revokeDevice(id:string) {
+    const token = access.current?.value;
+    if (!token) return setPairingNote("Enter the owner key on the trusted device first.");
+    if (pairingBusy) return;
+    setPairingBusy(true);
+    try {
+      const response = await fetch("/api/device/revoke", {method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),redirect:"error",cache:"no-store",signal:timeoutSignal(6000)});
+      if (!response.ok) throw Error("Could not revoke this device.");
+      setDevices(current=>current.map(device=>device.id===id ? {...device,revoked_at:Date.now()} : device));
+      setPairingNote("Device access revoked.");
+    } catch (error) { setPairingNote(requestException(error, "Could not revoke this device.")); }
+    finally { setPairingBusy(false); }
+  }
+  async function shareTimes() {
+    const token = access.current?.value;
+    if (!token || !data.shared) return notifyTimes("Enter your private sync key and sync first.");
+    const morning = data.morning ?? "08:30";
+    const evening = data.evening ?? "20:30";
+    setSharing(true);
+    notifyTimes("");
+    try {
+      const shared = await publishTimes(token,{morning,evening,revision:data.shared.revision});
+      await navigator.locks.request(key,()=>{
+        const d = read();
+        if ((d.shared?.revision ?? -1)>shared.revision)
+          throw Error("Another device changed the times. Sync to review.");
+        const follow = (d.morning ?? "08:30")===morning && (d.evening ?? "20:30")===evening;
+        const next = {...d,shared,follow};
+        localStorage.setItem(key,JSON.stringify(next));
+        set(next);
+        notifyTimes("Verified shared times Â· "+morning+" and "+evening+".");
+      });
+    } catch (error) {
+      notifyTimes(requestException(error, "Sharing interrupted. Local times kept. Sync before retrying."));
+    } finally { setSharing(false); }
+  }
+  const dirty = JSON.stringify(data.rows) !== JSON.stringify(data.synced);
+  async function sync(token: string, activate = false, merge = false) {
+    if (running.current) return false;
+    running.current = true;
+    pending(true);
+    try {
+      // The planner lock is held only while saving, so tasks stay editable during a slow sync.
+      await navigator.locks.request(key + ".sync", async () => {
+        const start = read();
+        let confirmed: string[] = [];
+        let incoming:SharedTimes|undefined;
+        const synced = await exchange(token, start.synced ?? [], start.rows, start.sent, (sent) =>
+          navigator.locks.request(key, () => {
+            localStorage.setItem(key, JSON.stringify({ ...read(), sent }));
+          }), (slots,times) => { confirmed = slots; incoming = times; }, merge);
+        await navigator.locks.request(key, () => {
+          const d = read();
+          const rows = reconcile(start.rows, d.rows, synced); // Keep edits made meanwhile.
+          const timer = rows.some(t => t.id === d.timer?.id && !t.done) ? d.timer : null;
+          const shared = incoming && d.shared && incoming.revision<d.shared.revision ? d.shared : incoming;
+          const schedule = d.follow && shared ? {morning:shared.morning,evening:shared.evening} : {};
+          const next = { ...d, ...schedule, shared, rows, timer, synced, confirmed, sent: undefined, verifiedAt:new Date().toISOString() };
+          localStorage.setItem(key, JSON.stringify(next));
+          set(next);
+        });
+        setFailure(null);
+        if (activate) enable(true);
+        report("Verified " + synced.filter(t => !t.deleted).length + " items at " + timeKey(new Date().toISOString()));
+      });
+      return true;
+    } catch (e) {
+      const retryable = e instanceof Error && e.name === "SyncRetry";
+      if (!retryable) enable(false);
+      const history = e instanceof Error && e.name === "SyncHistory";
+      setFailure(retryable ? "retry" : history ? "history" : "paused");
+      report(e instanceof Error && (retryable || history || e.name === "SyncPaused") ?
+        e.message : "Sync paused. Check local storage. Local edits kept.");
+      return false;
+    } finally { running.current = false; pending(false); }
+  }
+  useEffect(() => {
+    if (!automatic) return;
+    function refresh() {
+      if (document.hidden || !navigator.onLine || !access.current?.value) return;
+      void sync(access.current.value);
+    }
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [automatic]);
+  useEffect(() => {
+    if (!automatic || !dirty || !navigator.onLine) return;
+    const timeout = window.setTimeout(() => {
+      if (access.current?.value && navigator.onLine) void sync(access.current.value);
+    }, 750);
+    return () => clearTimeout(timeout);
+  }, [automatic, dirty, data.rows]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { timer, snapshot } = data;
+  const rows = data.rows.filter(t => !t.deleted);
+  const [deleted, offerUndo] = useState<Entry[]>([]);
+  const calendar = snapshot ? rows.concat(snapshot.events) : rows;
+  const [preview, stage] = useState<Snapshot | null>(null);
+  function replaceSnapshot(next?: Snapshot) {
+    change((current) => {
+      if (current.snapshot?.version !== snapshot?.version)
+        throw Error("The calendar changed. Check the latest snapshot first.");
+      return { ...current, snapshot: next };
+    });
+    stage(null);
+  }
+  const today = dayKey(new Date(now).toISOString()),
+    day = selected || today;
+  const lastCheck = useRef({ time: -Infinity, x: 0, y: 0, id: "" });
+  const suggestions = coach(rows, now);
+  const picks = suggestions.main ? [suggestions.main.task, ...suggestions.extras.map(item => item.task)] : [];
+  const { deadline, overdue } = todayPlan(rows, today, now);
+  const slot = period(new Date(now).toISOString(), data.morning, data.evening);
+  const active = rows.find((t) => t.id === timer?.id);
+  const main = active || picks[0];
+  const replyPanel = useRef<HTMLDetailsElement>(null);
+  const [questionTag, setQuestionTag] = useState("");
+  const outdated = questionTag && (!main || !slot || answeredSlot(data,slot)===slot ||
+    questionTag.replace(/#\d+$/, "")!=="check-in:"+slot);
+  const [alertTag, rememberAlert] = useState("");
+  const alerted = alertTag ? deadlineTarget(rows, alertTag) : undefined;
+  const [destination, navigate] = useState("");
+  useEffect(() => {
+    function route(target: unknown, tag?: unknown) {
+      if (target !== "check-in" && target !== "deadline" && target !== "reminders") return;
+      tick(Date.now());
+      setQuestionTag(target==="check-in" && typeof tag==="string" ? tag : "");
+      rememberAlert(target === "deadline" && typeof tag === "string" && tag !== "daymark-deadline" ? tag : "");
+      navigate(target);
+    }
+    let accepted = "";
+    function worker(event: MessageEvent) {
+      if (event.data?.type !== "daymark-reminder") return;
+      const {clickId,target,tag} = event.data;
+      if (typeof clickId==="string" && clickId) {
+        event.ports[0]?.postMessage(clickId);
+        if (accepted===clickId) return;
+        accepted = clickId;
+      }
+      route(target,tag);
+    }
+    function local(event: Event) {
+      const detail = (event as CustomEvent).detail;
+      route(detail?.target,detail?.tag);
+    }
+    navigator.serviceWorker?.addEventListener("message", worker);
+    window.addEventListener("daymark-reminder", local);
+    if (["#check-in","#deadline","#reminders"].includes(location.hash)) {
+      route(location.hash.slice(1));
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", worker);
+      window.removeEventListener("daymark-reminder", local);
+    };
+  }, []);
+  useEffect(() => {
+    // Defer navigation until the user finishes editing.
+    if (!destination || edit) return;
+    if (page !== "Today") { go("Today"); return; }
+    const card = destination === "check-in" ? (outdated ? "old-check-in" : "daily-card") :
+      destination === "deadline" ? "deadline-card" : "reminder-center";
+    const target = document.getElementById(card) ?? document.getElementById("today-title");
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center"});
+    if (!outdated) setQuestionTag("");
+    navigate("");
+  }, [destination, page, edit, outdated]);
+  const left = Math.max(0, Math.ceil(((timer?.end ?? now) - now) / 1000));
+  const countdown =
+    String(Math.floor(left / 60)).padStart(2, "0") +
+    ":" +
+    String(left % 60).padStart(2, "0");
+  useEffect(() => {
+    const refresh = () => {
+      try { set(read()); } catch (e) { warn(e instanceof Error ? e.message : "Could not read saved tasks."); }
+      tick(Date.now());
+    };
+    const i = setInterval(() => tick(Date.now()), timer ? 1000 : 15000);
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(i);
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [timer]);
+  useEffect(() => {
+    describeSeries("");
+    warn("");
+    if (edit) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [edit]);
+  useEffect(() => {
+    document.title = timer
+      ? (left ? countdown : "Time up") + " Â· Daymark"
+      : "Daymark";
+  }, [timer, left]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      const typing = e.target instanceof Element && e.target.closest("input, select, textarea");
+      if (!edit && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
+        e.preventDefault();
+        open(blank());
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [edit]);
+  async function change(fn: (d: Data) => Data) {
+    try {
+      await navigator.locks.request(key, () => {
+        const current = read();
+        const result = fn(current);
+        const encoded = JSON.stringify(result);
+        localStorage.setItem(key, encoded);
+        if (localStorage.getItem(key) !== encoded) throw Error("Could not verify the saved change.");
+        set(result);
+        report("");
+        warn("");
+        // Close only the editor this change came from, not one opened while it was saving.
+        open((current) => (current === edit ? null : current));
+        tick(Date.now());
+      });
+      return true;
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Could not save on this device.");
+      return false;
+    }
+  }
+  function update(item: Entry, interval = 0, count = 1) {
+    change((d) => ({
+      ...d,
+      rows: repeat(d.rows, item, interval, count),
+      timer: item.done && d.timer?.id === item.id ? null : d.timer,
+    }));
+  }
+  // Match the item as shown in the editor, so a newer version is never deleted unseen.
+  async function discard(item: Entry, later = false) {
+    const items = (later ? seriesFrom(rows, item) : [item]).map(t => t.id === item.id ? item : t);
+    if (!await change((d) => ({
+      ...d,
+      rows: remove(d.rows, items),
+      timer: items.some(t => t.id === d.timer?.id) ? null : d.timer,
+    }))) return;
+    offerUndo(items);
+  }
+  async function undo() {
+    if (await change((d) => ({ ...d, rows: restore(d.rows, deleted) }))) offerUndo([]);
+  }
+  function focus(minutes: number) {
+    change((d) => {
+      if (
+        JSON.stringify(timer) !== JSON.stringify(d.timer) ||
+        !d.rows.some((t) => t.id === main?.id && !t.done)
+      )
+        throw Error("Refresh to see the current session.");
+      return {
+        ...d,
+        timer: minutes
+          ? { id: main!.id, end: Date.now() + minutes * 60000 }
+          : null,
+      };
+    });
+  }
+  function check(t: Entry) {
+    return (
+      <button
+        className="check"
+        aria-label={(t.done ? "Reopen " : "Complete ") + t.title}
+        key={t.id}
+        onKeyDown={(e) => {
+          if (e.repeat && (e.key === "Enter" || e.key === " "))
+            e.preventDefault();
+        }}
+        onClick={(event) => {
+          // A different task can slide under the pointer after completion.
+          const time = performance.now();
+          const prev = lastCheck.current;
+          const { clientX: x, clientY: y } = event;
+          if (
+            event.detail > 0 &&
+            prev.id !== t.id &&
+            time - prev.time < 450 &&
+            Math.hypot(x - prev.x, y - prev.y) < 22
+          )
+            return;
+          lastCheck.current = { time, x, y, id: t.id };
+          update({ ...t, done: !t.done });
+        }}
+      >
+        {t.done && <Check size={17} />}
+      </button>
+    );
+  }
+  function row(t: Entry) {
+    return (
+      <article key={t.id} className={t.done ? "done" : ""}>
+        {check(t)}
+        <button className="entry" onClick={() => open(t)}>
+          {t.title}
+          {taskDetails(t) && <small>{taskDetails(t)}</small>}
+          {t.nextStep && <small>{t.nextStep}</small>}
+          {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
+          {t.dueAt && <small className="due">Due {stamp(t.dueAt)}</small>}
+        </button>
+      </article>
+    );
+  }
+  const tabs = [
+    ["Today", Sun],
+    ["Tasks", ListChecks],
+    ["Calendar", CalendarDays],
+  ] as const;
+  return (
+    <>
+      <header>
+        <strong>
+          <img src="/mark.svg" width="32" alt="" />
+          Daymark
+        </strong>
+        <nav>
+          {tabs.map(([name, Icon]) => (
+            <button
+              key={name}
+              aria-current={page === name ? "page" : undefined}
+              onClick={() => go(name)}
+            >
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <button
+          className="primary"
+          onClick={() =>
+            open(blank(false, page === "Calendar" ? toUtc(day, "09:00") : null))
+          }
+        >
+          <Plus size={19} />
+          Add task
+        </button>
+      </header>
+      <main>
+        <div className="bar">
+          <div>
+            <small>
+              {display(today, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}{" "}
+              Â· Tallinn
+            </small>
+            <h1 id="today-title" tabIndex={-1}>{page}</h1>
+          </div>
+          {timer && page !== "Today" && (
+            <button onClick={() => go("Today")}>
+              {left ? countdown : "Time up"}
+            </button>
+          )}
+        </div>
+        {!edit && error && <p role="alert">{error}</p>}
+        {!edit && deleted.length > 0 && <div className="undo" role="status">
+          <span>{deleted.length > 1 ? "Deleted " + deleted.length + " items" : "Deleted â€œ" + deleted[0].title + "â€"}</span>
+          <button onClick={undo}>Undo</button>
+          <button aria-label="Dismiss undo" onClick={() => offerUndo([])}><X size={17} /></button>
+        </div>}
+        <ReminderPanel data={data} slot={slot} now={now} visible={page === "Today"} readRows={reminderRows} readAnswered={()=>answeredSlot(read())}/>
+        {page === "Today" && (
+          <div className="grid">
+            <div>
+              <section className="hero">
+                <b>{timer ? "Focus session" : "Main task"}</b>
+                {main ? (
+                  <>
+                    <div className="title">
+                      {check(main)}
+                      <button className="entry" onClick={() => open(main)}>
+                        {main.title}
+                      </button>
+                    </div>
+                    <p>
+                      {suggestions.main?.task.id === main.id
+                        ? suggestions.main.step || suggestions.main.why
+                        : main.nextStep}
+                    </p>
+                    {taskDetails(main) && <small className="task-details">{taskDetails(main)}</small>}
+                    {main.plannedAt && (
+                      <small>Planned {stamp(main.plannedAt)}</small>
+                    )}
+                    <div className="actions">
+                      {timer ? (
+                        <>
+                          <strong role="timer">
+                            {left ? countdown : "Time up"}
+                          </strong>
+                          <button onClick={() => focus(0)}>
+                            {left ? "Stop" : "Dismiss"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="primary" onClick={() => focus(5)}>
+                            <Play size={16} />
+                            Start 5 min
+                          </button>
+                          <button onClick={() => focus(25)}>
+                            Focus 25 min
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2>Whatâ€™s worth starting today?</h2>
+                    <button className="primary" onClick={() => open(blank())}>
+                      <Plus size={18} />
+                      Add a task
+                    </button>
+                  </>
+                )}
+              </section>
+              <div className="bar">
+                <h3>Up next</h3>
+                <button onClick={() => go("Tasks")}>
+                  All tasks <ChevronRight size={16} />
+                </button>
+              </div>
+              {picks
+                .filter((t) => t !== main)
+                .slice(0, 2)
+                .map(row)}
+              {picks.length < 2 && <small>Room for another task</small>}
+            </div>
+            <aside>
+              {outdated && <section id="old-check-in" tabIndex={-1}>
+                <p role="status">That check-in is no longer active. Review Today for your current plan.</p>
+                <button onClick={()=>setQuestionTag("")}>Close check-in reminder</button>
+              </section>}
+              {main && slot && answeredSlot(data,slot) !== slot && (
+                <DailyCard key={slot + main.id + ":" + main.revision} task={main} slot={slot}
+                  openServer={data.synced ? ()=>{
+                    const panel = replyPanel.current;
+                    const parent = panel?.parentElement?.closest("details");
+                    if (!panel || !parent) return;
+                    parent.open = panel.open = true;
+                    const target = access.current?.value ? panel.querySelector("summary") : access.current;
+                    target?.focus();
+                    target?.scrollIntoView({block:"center"});
+                  } : undefined}
+                  submit={changeRequest => change(d => {
+                    if (answeredSlot(d,slot) === slot || period(new Date().toISOString(), d.morning, d.evening) !== slot)
+                      throw Error("This check-in has closed.");
+                    const current = d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
+                    if (!current || current.id !== changeRequest.id || JSON.stringify(current) !== JSON.stringify(main))
+                      throw Error("Your main task changed. Refresh and review it again.");
+                    return {
+                      ...d, answered: slot, rows: answer(d.rows, changeRequest),
+                      timer: changeRequest.kind === "complete" && d.timer?.id === changeRequest.id ? null : d.timer,
+                    };
+                  })}/>
+              )}
+              {slot && answeredSlot(data,slot) === slot && <p role="status">{data.confirmed?.includes(slot)
+                ? "Check-in confirmed on the server" : "Check-in saved on this device"}</p>}
+              <section id="deadline-card" tabIndex={-1}>
+                {alertTag && <div id="alerted-deadline">
+                  <b>Deadline reminder</b>
+                  {alerted ? <button className="entry" onClick={()=>open(alerted)}>
+                    <span>{alerted.title}</span>
+                    <small className="due">{stamp(alerted.dueAt!)}</small>
+                  </button> : <p role="status">This deadline changed or is no longer open.</p>}
+                  {data.synced && <>
+                    <p role="status">{!online ? "Offline. Showing the saved copy." :
+                      busy ? "Checking deadlinesâ€¦" :
+                      failure ? "Sync failed. Check your connection and private sync key, then retry." :
+                      "Showing this deviceâ€™s copy. Sync to check other devices and upload local edits."}</p>
+                    <button disabled={busy || !online} onClick={()=>{
+                      const input = access.current;
+                      if (!input) return;
+                      if (input.value && input.checkValidity()) {
+                        void sync(input.value);
+                        return;
+                      }
+                      const panel = input.closest("details");
+                      if (panel) panel.open = true;
+                      input.focus();
+                      input.reportValidity();
+                    }}>Sync this reminder</button>
+                  </>}
+                  <button onClick={()=>rememberAlert("")}>Close reminder</button>
+                </div>}
+                {(!alerted || alerted.id !== deadline?.id) && <>
+                <b className="due">
+                  <Flag size={16} />
+                  Next deadline
+                </b>
+                {deadline ? (
+                  <button className="entry" onClick={() => open(deadline)}>
+                    {deadline.title}
+                    <small className="due">
+                      {Date.parse(deadline.dueAt!) < now ? "Overdue Â· " : ""}
+                      {stamp(deadline.dueAt!)}
+                    </small>
+                  </button>
+                ) : (
+                  <p>No upcoming deadlines</p>
+                )}
+                </>}
+                {overdue.length > 0 && (
+                  <details>
+                    <summary className="due">
+                      Overdue ({overdue.length})
+                    </summary>
+                    {overdue.map(row)}
+                  </details>
+                )}
+              </section>
+              <section>
+                <b>Todayâ€™s events</b>
+                {calendar
+                  .filter(
+                    (t) =>
+                      t.event && occursOn(t, today),
+                  )
+                  .sort(order)
+                  .map(block)}
+                <button
+                  onClick={() => open(blank(true, toUtc(today, "12:00")))}
+                >
+                  <Plus size={16} />
+                  Add event
+                </button>
+              </section>
+            </aside>
+          </div>
+        )}
+        {page === "Tasks" && (
+          <>
+            <h3>Open</h3>
+            {rows.filter((t) => !t.event && !t.done).map(row)}
+            {!rows.some((t) => !t.event && !t.done) && <p>No open tasks</p>}
+            <h3>Completed</h3>
+            {rows.filter((t) => t.done).map(row)}
+          </>
+        )}
+        {page === "Calendar" && (
+          <>
+            <div className="bar">
+              <button
+                aria-label="Previous day"
+                onClick={() => select(addDays(day, -1))}
+              >
+                <ChevronLeft />
+              </button>
+              <button onClick={() => select("")}>
+                {display(day, { month: "long", year: "numeric" })} Â· Today
+              </button>
+              <button
+                aria-label="Next day"
+                onClick={() => select(addDays(day, 1))}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="week">
+              {weekDays(day).map((d) => (
+                <div key={d} className={day === d ? "selected" : ""}>
+                  <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
+                    {display(d, { weekday: "short", day: "numeric" })}
+                  </button>
+                  {rows.filter(t => !t.event && !t.done && t.dueAt && dayKey(t.dueAt) === d)
+                    .sort((a,b) => a.dueAt!.localeCompare(b.dueAt!))
+                    .map(t => <button key={"due:" + t.id} className="block deadline" onClick={() => open(t)}>
+                      <small>Due {timeKey(t.dueAt!)}</small>{t.title}
+                    </button>)}
+                  {calendar
+                    .filter((t) => occursOn(t, d))
+                    .sort(order)
+                    .map(block)}
+                </div>
+              ))}
+            </div>
+            <button onClick={() => open(blank(true, toUtc(day, "12:00")))}>
+              <Plus size={16} />
+              Fixed event Â· {display(day)}
+            </button>
+            <DeadlineExport rows={rows} now={now}/>
+            <details>
+              <summary>Import calendar (.ics) Â· {snapshot?.events.length ?? 0} events</summary>
+              <p>Local snapshot of all-day events and timed starts. Import again to refresh.
+                Daily and weekly repeats without a fixed count show up to six months ahead.
+                Monthly and yearly repeats and unclear times are skipped. Up to 2,000 repeat dates per file.</p>
+              {snapshot?.importedAt && <p>Imported {stamp(snapshot.importedAt)}. Later changes in your calendar are not included.</p>}
+              <input aria-label="Calendar file" type="file" accept=".ics,text/calendar"
+                onChange={async e => {
+                  const input = e.currentTarget;
+                  const file = input.files?.[0];
+                  if (!file) return;
+                  input.value = "";
+                  input.disabled = true;
+                  stage(null);
+                  warn("");
+                  try {
+                    if (file.size > 2000000) throw Error("Choose a file under 2 MB.");
+                    stage({ ...parseCalendar(await file.text()), version: crypto.randomUUID(), importedAt: new Date().toISOString() });
+                  } catch (error) {
+                    warn(error instanceof Error ? error.message : "Cannot read calendar.");
+                  } finally {
+                    input.disabled = false;
+                  }
+                }} />
+              {preview && <>
+                <p role="status">{preview.events.length} events Â· {preview.skipped} skipped.
+                  This replaces only imported events.{preview.skipped > 0 &&
+                    " Skipped entries will disappear from your previous snapshot. Cancel to keep it."}</p>
+                <button onClick={() => replaceSnapshot(preview)}>Use snapshot</button>
+                <button onClick={() => stage(null)}>Cancel</button>
+              </>}
+              {snapshot && !preview &&
+                <button onClick={() => replaceSnapshot()}>Clear imported events</button>}
+            </details>
+          </>
+        )}
+        <footer>
+          <details>
+            <summary>Check-in times Â· Tallinn</summary>
+            <p>{data.follow && data.shared ? "Following the private server. Saving a local time stops following." :
+              "Save times on this device first. Sharing is optional."}</p>
+            <form key={[data.morning,data.evening].join("/")} onSubmit={e=>{
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const morning = String(fields.get("morning"));
+              const evening = String(fields.get("evening"));
+              notifyTimes("");
+              change(d=>{
+                if (morning >= evening) throw Error("Morning must come before evening.");
+                return {...d,morning,evening,follow:false};
+              });
+            }}>
+              <label>Morning<input type="time" required name="morning" defaultValue={data.morning ?? "08:30"}/></label>
+              <label>Evening<input type="time" required name="evening" defaultValue={data.evening ?? "20:30"}/></label>
+              <button disabled={sharing}>Save times</button>
+            </form>
+            {data.shared && <>
+              <p>Server Â· {data.shared.morning} and {data.shared.evening}. Shared times control server questions and enabled check-in alerts.</p>
+              {!data.follow && <button disabled={sharing || busy} onClick={()=>{
+                notifyTimes("");
+                void change(d=>{
+                  if (!d.shared || d.shared.revision!==data.shared?.revision)
+                    throw Error("Shared times changed. Sync and compare again.");
+                  return {...d,follow:true,morning:d.shared.morning,evening:d.shared.evening};
+                });
+              }}>Follow server times</button>}
+              {!data.follow && <button disabled={sharing || busy || !online} onClick={shareTimes}>
+                Share saved times Â· {data.morning ?? "08:30"} and {data.evening ?? "20:30"}
+              </button>}
+            </>}
+            <p role="status">{timeNote}</p>
+          </details>
+          {receipt && <small role="status">Check-in awaiting verification</small>}
+          <details>
+            <summary>Private sync Â· Europe/Tallinn</summary>
+            <p>Sync tasks and manual events with your private Daymark server.
+              Imported calendars and timers stay on this device. Conflicting edits appear as separate tasks.</p>
+            <form onSubmit={e => {
+              e.preventDefault();
+              const input = e.currentTarget.elements.namedItem("access") as HTMLInputElement;
+              const submitter = (e.nativeEvent as SubmitEvent).submitter;
+              void sync(input.value, submitter?.id === "start-sync");
+            }}>
+              <label>Server access key
+                <input ref={access} defaultValue={data.deviceToken ?? ""} readOnly={automatic || busy} type="password" autoComplete="off" name="access" required pattern="[0-9a-f]{64}" />
+              </label>
+              <button disabled={busy}>{busy ? "Syncingâ€¦" : "Sync now"}</button>
+              {!automatic && <button id="start-sync" disabled={busy}>Auto-sync this session</button>}
+            </form>
+            <div className="device-pairing">
+              <h3>One-time sign-in for a new device</h3>
+              <p>Pair a new Mac, Mac mini or phone without sharing the master key. The code works once and expires after 10 minutes.</p>
+              <label>New device name
+                <input value={deviceLabel} onChange={event=>setDeviceLabel(event.target.value)} maxLength={80} placeholder="iPhone, Mac miniâ€¦" />
+              </label>
+              <label>One-time sign-in code
+                <input value={pairingCode} onChange={event=>setPairingCode(event.target.value.toUpperCase())} inputMode="text" maxLength={8} pattern="[A-Z2-9]{8}" placeholder="ABCDEFGH" />
+              </label>
+              <div className="actions">
+                <button type="button" disabled={pairingBusy} onClick={pairDevice}>{pairingBusy ? "Pairingâ€¦" : "Pair this device"}</button>
+                <button type="button" disabled={pairingBusy} onClick={createPairingCode}>Create code on this device</button>
+                <button type="button" disabled={pairingBusy} onClick={loadDevices}>Manage paired devices</button>
+              </div>
+              {devices.length > 0 && <ul aria-label="Paired devices">
+                {devices.map(device=><li key={device.id}>
+                  {device.label} Â· {device.revoked_at ? "Revoked" : "Active"}
+                  {!device.revoked_at && <button type="button" disabled={pairingBusy} onClick={()=>revokeDevice(device.id)}>Revoke</button>}
+                </li>)}
+              </ul>}
+              {data.deviceToken && <button type="button" disabled={automatic || busy} onClick={async () => {
+                if (!await change(d => ({...d,deviceToken:undefined}))) return;
+                if (access.current) access.current.value = "";
+                setPairingNote("Sign-in removed from this device. Tasks stay here. Also revoke it with the owner key.");
+              }}>Forget this deviceâ€™s sign-in</button>}
+              {createdCode && <p>Code for the new device: <strong>{createdCode}</strong></p>}
+              <p role="status">{pairingNote}</p>
+            </div>
+            {automatic && <button disabled={busy} onClick={()=>{
+              enable(false);
+              if (access.current) access.current.value = data.deviceToken ?? "";
+              setFailure(null);
+              report(data.deviceToken ? "Auto-sync stopped. This device stays paired." : "Auto-sync stopped. Access key cleared.");
+            }}>Stop auto-sync</button>}
+            <p>Auto-sync runs after edits and every 30 seconds while visible. Reloading ends the session.</p>
+            <ServerReply online={online} syncing={busy} sync={async token=>{
+              if (await sync(token)) navigate("check-in");
+            }} panel={replyPanel} slot={slot && answeredSlot(data,slot)!==slot ? slot : null}
+              main={main} uncertain={receipt} remember={setReceipt} access={access} current={expectedSlot=>{
+              const d = read();
+              const live = period(new Date().toISOString(),d.morning,d.evening);
+              if (!live || live!==expectedSlot || answeredSlot(d,live)===live) return;
+              if (JSON.stringify(d.rows)!==JSON.stringify(d.synced)) return;
+              return d.rows.find(t=>t.id===d.timer?.id && !t.done) ?? coach(d.rows,Date.now()).main?.task;
+            }} refresh={async (token,answered,saved)=>{
+              // Record the slot only after the local task has caught up.
+              await sync(token);
+              await change(d=>d.rows.some(row=>JSON.stringify(row)===JSON.stringify(saved)) ? {...d,answered} : d);
+            }}/>
+            <p role="status">{syncStatus}</p>
+            {failure === "history" && <div>
+              <p>This happens after the server database is replaced or restored. Merging adds this deviceâ€™s
+                tasks and keeps the latest version of each. Where versions differ, the other one becomes a Conflict task to review.</p>
+              <button disabled={busy || !online} onClick={()=>{
+                if (access.current?.reportValidity()) void sync(access.current.value,false,true);
+              }}>Merge this device with the server</button>
+            </div>}
+            <PushSettings key={data.shared?.revision} access={access}/>
+          </details>
+          {automatic && <small>Auto-sync on Â· {busy ? "Checkingâ€¦" : dirty ? "Local changes pending" : "No pending edits"}</small>}
+          {!automatic && <small>{!data.synced ? "Saved locally" : !dirty ? "Local copy Â· manual sync" : "Local changes pending"}</small>}
+          {data.verifiedAt && <small>Last verified sync Â· {local(data.verifiedAt)} Tallinn</small>}
+          {!online && <small role="status">Offline Â· {automatic ? "Sync resumes on reconnect" : "Edits stay on this device"}</small>}
+          {failure && <div role="status">
+            {failure !== "retry" ? "Sync paused. Open Private sync for details." :
+              automatic ? "Sync interrupted. Will retry while open." : "Sync interrupted. Retry in Private sync."}
+            {failure === "retry" && automatic && <button disabled={busy || !online}
+              onClick={()=>{ if (access.current?.value) void sync(access.current.value); }}>Retry now</button>}
+          </div>}
+          <BackupPanel rows={data.rows} apply={backup =>
+            change(d => ({ ...d, rows: mergeBackup(d.rows, backup).rows }))}/>
+          <OfflineAccess/>
+        </footer>
+      </main>
+      <dialog ref={dialog} onCancel={() => open(null)} aria-label="Editor">
+        {edit && (
+          <form
+            key={edit.id}
+            onChange={event=>{
+              if (edit.revision || edit.event || !["plan","due","count","repeat"].includes(event.target.getAttribute("name") ?? "")) return;
+              warn("");
+              const fields = new FormData(event.currentTarget);
+              const interval = Number(fields.get("repeat"));
+              if (!interval) return describeSeries("");
+              function instant(name:string, label:string) {
+                const value = String(fields.get(name) ?? "");
+                if (!value) return null;
+                try { return toUtc(value.slice(0,10),value.slice(11,16)); }
+                catch { throw Error(label+" needs a unique Tallinn time. Choose another hour."); }
+              }
+              try {
+                const items = repeat([], {...edit,title:"Preview",plannedAt:instant("plan","Planned start"),
+                  dueAt:instant("due","Deadline")},interval,Number(fields.get("count")));
+                const last = items[items.length-1];
+                describeSeries(items.length+" occurrences Â· Last start "+local(last.plannedAt).replace("T"," ")+
+                  (last.dueAt ? " Â· Last deadline "+local(last.dueAt).replace("T"," ") : "")+" Tallinn");
+              } catch (e) {
+                describeSeries(e instanceof Error ? e.message : "Check the schedule.");
+              }
+            }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              const field = (k: string) => String(form.get(k) ?? "").trim();
+              const instant = (k: string) =>
+                field(k)
+                  ? toUtc(field(k).slice(0, 10), field(k).slice(11, 16))
+                  : null;
+              try {
+                update({
+                  ...edit,
+                  title: field("title"),
+                  nextStep: field("step") || null,
+                  area: field("area") || undefined,
+                  estimateMinutes: field("estimate") ? Number(field("estimate")) : undefined,
+                  plannedAt: instant("plan"),
+                  dueAt: instant("due"),
+                }, Number(field("repeat")), Number(field("count")));
+              } catch {
+                warn(
+                  "Choose a valid Tallinn time outside the skipped or repeated hour.",
+                );
+              }
+            }}
+          >
+            <div className="bar">
+              <h2>
+                {edit.revision ? "Edit" : "New"} {edit.event ? "event" : "task"}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => open(null)}
+              >
+                <X />
+              </button>
+            </div>
+            <label>
+              Title
+              <input
+                name="title"
+                autoFocus
+                defaultValue={edit.title}
+                required
+                maxLength={180}
+              />
+            </label>
+            {!edit.event && (
+              <label>
+                {edit.moves >= 2 ? "Try a smaller step" : "Next step"}
+                <input name="step" defaultValue={edit.nextStep ?? ""} />
+              </label>
+            )}
+            <label>
+              {edit.event ? "Fixed time" : "Planned start"} Â· Tallinn
+              <input
+                type="datetime-local"
+                required={edit.event}
+                name="plan"
+                defaultValue={local(edit.plannedAt)}
+              />
+            </label>
+            {!edit.event && (
+              <label>
+                Deadline Â· Tallinn
+                <input
+                  type="datetime-local"
+                  name="due"
+                  defaultValue={local(edit.dueAt)}
+                />
+              </label>
+            )}
+            {!edit.event && (
+              <details className="task-fields" open={!!(edit.area || edit.estimateMinutes)}>
+                <summary>Area and estimate</summary>
+                <label>Area
+                  <input name="area" maxLength={60} defaultValue={edit.area ?? ""} placeholder="Study, home, workâ€¦" />
+                </label>
+                <label>Estimate in minutes
+                  <input name="estimate" type="number" inputMode="numeric" min="1" step="1"
+                    defaultValue={edit.estimateMinutes ?? ""} />
+                </label>
+              </details>
+            )}
+            {!edit.event && !edit.revision && (
+              <div className="repeat">
+                <label>Repeat
+                  <select name="repeat" defaultValue="0">
+                    <option value="0">Once</option>
+                    <option value="1">Daily</option>
+                    <option value="7">Weekly</option>
+                  </select>
+                </label>
+                <label>Total occurrences (2â€“52)
+                  <input name="count" type="number" step="any" defaultValue="4"/>
+                </label>
+                {seriesPreview && <small role="status">{seriesPreview}</small>}
+                <small>Each occurrence can be edited and completed separately.</small>
+              </div>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <button className="primary">Save</button>
+            {edit.revision > 0 && <div className="actions delete">
+              <button type="button" onClick={() => discard(edit)}>
+                <Trash2 size={16} />
+                Delete {edit.event ? "event" : "task"}
+              </button>
+              {!edit.done && seriesFrom(rows, edit).length > 1 && <button type="button" onClick={() => discard(edit, true)}>
+                Delete this and {seriesFrom(rows, edit).length - 1} later
+              </button>}
+            </div>}
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+  function order(a: CalendarEntry, b: CalendarEntry) {
+    if (!a.plannedAt || !b.plannedAt) return Number(!!a.plannedAt) - Number(!!b.plannedAt);
+    return a.plannedAt!.localeCompare(b.plannedAt!);
+  }
+  function block(t: CalendarEntry) {
+    if (t.id.startsWith("import:")) return (
+      <div className="block fixed" key={t.id}>
+        <small>{t.allDay ? "All day" : timeKey(t.plannedAt!)} Â· Read only</small>{t.title}
+      </div>
+    );
+    return (
+      <button
+        key={t.id}
+        className={
+          "block " + (t.event ? "fixed " : "") + (t.done ? "done" : "")
+        }
+        onClick={() => open(t)}
+      >
+        <small>
+          {t.event ? <LockKeyhole size={13} /> : null} {timeKey(t.plannedAt!)}
+        </small>
+        {t.title}
+      </button>
+    );
+  }
+}
+// Read once before starting, so damaged or blocked storage never leaves an empty page.
+function damaged() {
+  try {
+    const raw = localStorage.getItem(key);
+    try { if (raw) readable(raw); }
+    catch { return { raw }; }
+  } catch { return { raw: null }; }
+}
+const problem = damaged();
+createRoot(document.getElementById("root")!).render(
+  problem ? <Recovery storageKey={key} raw={problem.raw}/> : <App />);
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    console.warn("Daymark could not enable offline startup.");
+  });
+}
