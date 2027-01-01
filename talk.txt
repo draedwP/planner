@@ -845,3 +845,12 @@ CODEX SHARED SCHEDULE NETWORK RECOVERY, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review the shared schedule recovery change on PR #70 when available.
+
+
+CODEX SAFARI NETWORK ERROR, 2027-01-01
+- Added handling for Safari-style NetworkError exceptions in daily questions, one-time pairing and shared schedule publishing, alongside fetch TypeErrors.
+- Added synthetic assertions. Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review cross-browser transport error handling on PR #70 when available.
