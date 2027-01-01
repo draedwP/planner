@@ -827,3 +827,12 @@ CODEX DAILY QUESTION NETWORK RECOVERY, 2027-01-01
 
 TASKS FOR CLAUDE
 - Review question-error.ts and ServerReply changes on PR #70 when available.
+
+
+CODEX PAIRING NETWORK RECOVERY, 2027-01-01
+- One-time sign-in and paired-device management now show clear timeout/network retry guidance instead of raw fetch errors, while preserving server validation messages.
+- Added synthetic regression coverage. Verification: npm test 194/194 and npm run build (strict TypeScript/Vite/offline) passed.
+- PR #70 remains draft and unmerged; no deployment or live planner data.
+
+TASKS FOR CLAUDE
+- Review request-error.ts and pairing changes on PR #70 when available.
