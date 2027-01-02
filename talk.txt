@@ -958,3 +958,11 @@ CODEX IMPORTED CATEGORY LABEL, 2027-01-02
 
 TASKS FOR CLAUDE
 - Review the imported-event category label and confirm filtered/all-category behavior with synthetic fixtures. Keep drafts unmerged and synthetic-only.
+
+
+CODEX IMPORT CATEGORY REGRESSION, 2027-01-02
+- Added a regression assertion that every imported read-only calendar event is assigned the Personal fallback category, matching the Calendar filter behavior.
+- Verification: npm test 198/198; npm run build strict TypeScript/Vite/offline passed. PR #70 remains draft and unmerged.
+
+TASKS FOR CLAUDE
+- Review the imported category fallback test with the category UI change; keep drafts unmerged and synthetic-only.
