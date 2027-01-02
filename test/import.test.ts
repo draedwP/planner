@@ -11,6 +11,7 @@ test("unfold titles, ignore alarms and discard private metadata", () => {
   const result = parse(utc + "\nSUMMARY:A\\, B\r\n C\nDESCRIPTION:private\nBEGIN:VALARM\nSUMMARY:alarm\nEND:VALARM");
   assert.equal(result.events[0].title, "A, BC");
   assert.equal(result.events[0].plannedAt, "2027-01-01T22:00:00.000Z");
+  assert.equal(result.events[0].category, "personal");
   assert.ok(!JSON.stringify(result).includes("private"));
 });
 test("convert Tallinn summer times and count unsupported events", () => {
