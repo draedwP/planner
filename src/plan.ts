@@ -4,17 +4,29 @@ import type { Task } from "./check-in.ts";
 export type Entry = Task & {
   event: boolean;
   moves: number;
+  category?: CalendarCategory;
   area?: string;
   estimateMinutes?: number;
   remindBefore?: number[]; // Minutes before the deadline, or before the start without one.
   deleted?: true; // Kept as an empty, completed row so other devices learn about the deletion.
 };
 
+export const calendarCategories = ["work", "university", "personal"] as const;
+export type CalendarCategory = (typeof calendarCategories)[number];
+export const categoryLabels: Record<CalendarCategory, string> = {
+  work: "Work", university: "University", personal: "Personal",
+};
+export function categoryOf(entry: Pick<Entry, "category">): CalendarCategory {
+  return entry.category ?? "personal";
+}
+
 const removedTitle = "Deleted";
 
-export function validateDetails({area,estimateMinutes,remindBefore,event}: Entry) {
+export function validateDetails({area,estimateMinutes,remindBefore,event,category}: Entry) {
   if (event && (area !== undefined || estimateMinutes !== undefined || remindBefore !== undefined))
     throw Error("Only tasks can have an area, estimate or own reminders.");
+  if (category !== undefined && !calendarCategories.includes(category))
+    throw Error("Choose Work, University or Personal as the calendar category.");
   if (remindBefore !== undefined && (!Array.isArray(remindBefore) || remindBefore.length > 5 ||
       new Set(remindBefore).size !== remindBefore.length ||
       remindBefore.some(n => !Number.isInteger(n) || n < 0 || n > 28 * 1440)))

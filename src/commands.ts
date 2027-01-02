@@ -1,12 +1,12 @@
 import { dayKey, timeKey, toUtc, addDays } from "./calendar.ts";
 import { coach } from "./coach/coach.ts";
 import { answer } from "./daily.ts";
-import { reminderText, remove, save, seriesFrom, taskDetails, type Entry } from "./plan.ts";
+import { calendarCategories, reminderText, remove, save, seriesFrom, taskDetails, type CalendarCategory, type Entry } from "./plan.ts";
 import { repeat } from "./repeat.ts";
 
 // The only changes a chat can propose. Every one needs an ID and the revision the chat last saw.
 type Target = { id: string; expectedRevision: number };
-type Details = { title?: string; nextStep?: string | null; area?: string | null; estimateMinutes?: number | null };
+type Details = { title?: string; nextStep?: string | null; area?: string | null; estimateMinutes?: number | null; category?: CalendarCategory | null };
 export type Action =
   | { kind: "add"; title: string; plannedAt?: string; dueAt?: string;
       repeat?: { every: "day" | "week"; count: number } } & Details
@@ -19,9 +19,9 @@ export type Action =
   | { kind: "break-down"; steps: string[] } & Target;
 
 const target = ["id", "expectedRevision"];
-const details = ["title", "nextStep", "area", "estimateMinutes"];
+const details = ["title", "nextStep", "area", "estimateMinutes", "category"];
 const fields: Record<Action["kind"], { required: string[]; optional?: string[] }> = {
-  add: { required: ["title"], optional: ["nextStep", "area", "estimateMinutes", "plannedAt", "dueAt", "repeat"] },
+  add: { required: ["title"], optional: ["nextStep", "area", "estimateMinutes", "category", "plannedAt", "dueAt", "repeat"] },
   edit: { required: target, optional: details },
   complete: { required: target },
   progress: { required: [...target, "nextStep"] },
@@ -66,6 +66,11 @@ function changes(input: Record<string, unknown>) {
     if (minutes !== null && (!Number.isInteger(minutes) || Number(minutes) < 1 || Number(minutes) > 10_000))
       throw Error("estimateMinutes must be a whole number of minutes.");
     result.estimateMinutes = minutes === null ? undefined : Number(minutes);
+  }
+  if (input.category !== undefined) {
+    if (input.category !== null && !calendarCategories.includes(input.category as CalendarCategory))
+      throw Error("category must be work, university or personal.");
+    result.category = input.category === null ? undefined : input.category as CalendarCategory;
   }
   return result;
 }
@@ -243,6 +248,7 @@ export function listTasks(rows: Entry[], filter: (typeof filters)[number], query
       id: row.id, revision: row.revision, title: row.title,
       ...(row.nextStep ? { nextStep: row.nextStep } : {}),
       ...(row.area ? { area: row.area } : {}),
+      ...(row.category ? { category: row.category } : {}),
       ...(row.estimateMinutes ? { estimateMinutes: row.estimateMinutes } : {}),
       ...(row.plannedAt ? { plannedAt: localTime(row.plannedAt) } : {}),
       ...(row.dueAt ? { dueAt: localTime(row.dueAt) } : {}),

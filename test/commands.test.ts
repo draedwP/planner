@@ -23,6 +23,12 @@ test("a thought becomes one complete task in Tallinn time", () => {
     area: "Дом", plannedAt: "2026-12-31T07:00:00.000Z", dueAt: "2027-06-01T15:00:00.000Z" });
   assert.match(summary, /Add task “Позвонить стоматологу” · next step “Найти номер” · Дом · 10 min · starts Thu, 31 Dec 2026 09:00 · deadline Tue, 1 Jun 2027 18:00/);
 });
+test("calendar categories are preserved for chat-created tasks", () => {
+  const { rows } = run([], { kind: "add", title: "Exam", category: "university" });
+  assert.equal(rows[0].category, "university");
+  assert.equal(listTasks(rows, "all", "", now).tasks[0].category, "university");
+  assert.throws(() => propose([], { kind: "add", title: "Broken", category: "other" }, now, "bad"));
+});
 test("a weekly task creates separate occurrences and names the last one", () => {
   const { rows, summary } = run([], { kind: "add", title: "Проверить бюджет", plannedAt: "2027-03-22 10:00", repeat: { every: "week", count: 3 } });
   assert.deepEqual(rows.map(r => [r.id, r.plannedAt]), [["new", "2027-03-22T08:00:00.000Z"],

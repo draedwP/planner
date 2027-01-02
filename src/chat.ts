@@ -28,7 +28,7 @@ const tools = [
   {
     name: "preview_change", title: "Preview a change",
     description: "Work out one change without saving it. Returns a summary to show the user and a token for confirm_change. "
-      + "add: new task, optionally repeating. edit: title, nextStep, area or estimateMinutes. complete: finished. "
+      + "add: new task, optionally repeating. edit: title, nextStep, area, estimateMinutes or category. complete: finished. "
       + "progress: partly done, stays open, nextStep says what remains. reschedule: move the planned start, the deadline stays. "
       + "set-deadline and set-reminder: null clears or restores the usual reminders. break-down: small steps, only the first is saved. "
       + "delete: one task or occurrence. delete-series: this and all later open occurrences.",
@@ -39,6 +39,7 @@ const tools = [
       title: { type: "string", description: "Short and clear, in the user's language." },
       nextStep: { ...nullable("string"), description: "The smallest concrete next action." },
       area: nullable("string"), estimateMinutes: nullable("integer"),
+      category: { type: ["string", "null"], enum: ["work", "university", "personal", null], description: "Calendar category." },
       plannedAt: { type: "string", description: "When to work on it. " + time },
       dueAt: { ...nullable("string"), description: "Hard deadline. Set it only if the user means a deadline. " + time },
       repeat: { type: "object", additionalProperties: false, required: ["every", "count"], properties: {

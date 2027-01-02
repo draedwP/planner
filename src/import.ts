@@ -211,7 +211,7 @@ export function parseCalendar(text: string, now = Date.now()): Pick<Snapshot, "e
           group.push({
             ...(allDay ? { allDay: {first:day,until:addDays(day,length)} } : {}),
             id: "import:" + (events.length + group.length), plannedAt:instant, title, event:true,
-            dueAt:null, nextStep:null, moves:0, revision:1, done:false,
+            dueAt:null, nextStep:null, moves:0, revision:1, done:false, category:"personal",
           });
         }
         if (rule && uid) for (const item of group) series.set(item,uid);

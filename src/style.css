@@ -313,7 +313,7 @@ form .primary {
     min-height: 180px;
   }
 }
-.repeat select {
+.repeat select, .task-fields select, .category-filters button {
   display: block;
   width: 100%;
   margin-top: 6px;
@@ -323,6 +323,9 @@ form .primary {
   border-radius: 12px;
   background: #101419;
 }
+.category-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.category-filters button { width: auto; min-height: 40px; padding: 8px 14px; }
+.category-filters button[aria-pressed="true"] { background: var(--mint); color: #102019; }
 .repeat:has(option[value="0"]:checked) :is(label:nth-child(2), small) {
   display: none;
 }

@@ -18,7 +18,7 @@ import {
 import { dayKey, timeKey, toUtc, weekDays, addDays } from "./calendar.ts";
 import { repeat } from "./repeat.ts";
 import { deadlineTarget } from "./reminders/target.ts";
-import { remove, restore, seriesFrom, taskDetails, todayPlan, type Entry } from "./plan.ts";
+import { calendarCategories, categoryLabels, categoryOf, remove, restore, seriesFrom, taskDetails, todayPlan, type CalendarCategory, type Entry } from "./plan.ts";
 import "./style.css";
 
 import { occursOn, parseCalendar, type CalendarEntry, type Snapshot } from "./import.ts";
@@ -68,6 +68,7 @@ function blank(event = false, plannedAt: string | null = null): Entry {
     done: false,
     moves: 0,
     event,
+    category: "personal",
   };
 }
 import { coach } from "./coach/coach.ts";
@@ -83,6 +84,7 @@ function App() {
     [now, tick] = useState(Date.now);
   const [page, go] = useState("Today"),
     [selected, select] = useState("");
+  const [calendarFilter, setCalendarFilter] = useState<CalendarCategory | "all">("all");
   const [edit, open] = useState<Entry | null>(null),
     [error, warn] = useState("");
   const [receipt, setReceipt] = useState(readPending);
@@ -285,6 +287,7 @@ function App() {
   const rows = data.rows.filter(t => !t.deleted);
   const [deleted, offerUndo] = useState<Entry[]>([]);
   const calendar = snapshot ? rows.concat(snapshot.events) : rows;
+  const visibleCalendar = calendarFilter === "all" ? calendar : calendar.filter(item => categoryOf(item) === calendarFilter);
   const [preview, stage] = useState<Snapshot | null>(null);
   function replaceSnapshot(next?: Snapshot) {
     change((current) => {
@@ -766,12 +769,13 @@ function App() {
                   <button aria-current={day === d ? "date" : undefined} onClick={() => select(d)}>
                     {display(d, { weekday: "short", day: "numeric" })}
                   </button>
-                  {rows.filter(t => !t.event && !t.done && t.dueAt && dayKey(t.dueAt) === d)
+                  {rows.filter(t => !t.event && !t.done && t.dueAt && dayKey(t.dueAt) === d &&
+                    (calendarFilter === "all" || categoryOf(t) === calendarFilter))
                     .sort((a,b) => a.dueAt!.localeCompare(b.dueAt!))
                     .map(t => <button key={"due:" + t.id} className="block deadline" onClick={() => open(t)}>
-                      <small>Due {timeKey(t.dueAt!)}</small>{t.title}
+                      <small>{categoryLabels[categoryOf(t)]} · Due {timeKey(t.dueAt!)}</small>{t.title}
                     </button>)}
-                  {calendar
+                  {visibleCalendar
                     .filter((t) => occursOn(t, d))
                     .sort(order)
                     .map(block)}
@@ -782,6 +786,13 @@ function App() {
               <Plus size={16} />
               Fixed event · {display(day)}
             </button>
+            <div className="category-filters" role="group" aria-label="Calendar categories">
+              <button type="button" aria-pressed={calendarFilter === "all"} onClick={() => setCalendarFilter("all")}>All</button>
+              {calendarCategories.map(category => <button key={category} type="button"
+                aria-pressed={calendarFilter === category} onClick={() => setCalendarFilter(category)}>
+                {categoryLabels[category]}
+              </button>)}
+            </div>
             <DeadlineExport rows={rows} now={now}/>
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
@@ -988,6 +999,7 @@ function App() {
                   nextStep: field("step") || null,
                   area: field("area") || undefined,
                   estimateMinutes: field("estimate") ? Number(field("estimate")) : undefined,
+                  category: field("category") as CalendarCategory,
                   plannedAt: instant("plan"),
                   dueAt: instant("due"),
                 }, Number(field("repeat")), Number(field("count")));
@@ -1034,6 +1046,11 @@ function App() {
                 name="plan"
                 defaultValue={local(edit.plannedAt)}
               />
+            </label>
+            <label>Calendar category
+              <select name="category" defaultValue={categoryOf(edit)}>
+                {calendarCategories.map(category => <option key={category} value={category}>{categoryLabels[category]}</option>)}
+              </select>
             </label>
             {!edit.event && (
               <label>
@@ -1108,7 +1125,7 @@ function App() {
         onClick={() => open(t)}
       >
         <small>
-          {t.event ? <LockKeyhole size={13} /> : null} {timeKey(t.plannedAt!)}
+          {categoryLabels[categoryOf(t)]} · {t.event ? <LockKeyhole size={13} /> : null} {timeKey(t.plannedAt!)}
         </small>
         {t.title}
       </button>

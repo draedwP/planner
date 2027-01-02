@@ -26,6 +26,11 @@ test("reject ambiguous IDs and missing history",()=>{
   assert.throws(()=>reconcile([t],[edited],[]));
   assert.throws(()=>reconcile([],[],[{...t,id:"import:1"}]));
 });
+test("sync accepts the three calendar categories and rejects unknown values",()=>{
+  for (const category of ["work", "university", "personal"])
+    assert.deepEqual(reconcile([t],[{...t,category}],[t]),[{...t,category}]);
+  assert.throws(() => reconcile([t],[{...t,category:"other" as never}],[t]), /calendar category/);
+});
 
 // A synthetic server. When lose is set, the write is stored but its response never arrives.
 function serve(t: TestContext, rows: Entry[]) {

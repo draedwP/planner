@@ -8,7 +8,7 @@ Use Node.js 24. Run `npm ci`, `npm test`, then `npm run build`.
 For local development run `npm run dev` and open the localhost URL printed by Vite.
 For offline startup and optional private sync follow [the server guide](docs/private-sync.md).
 
-A title is enough to create a task. Expand **Area and estimate** to add a short label and an estimated number of minutes. These appear on Today and Tasks. Each recurring occurrence can be edited separately. Estimates leave focus timers and deadlines unchanged.
+A title is enough to create a task. Choose a calendar category (**Work**, **University** or **Personal**) and expand **Area and estimate** to add a short label and an estimated number of minutes. Calendar can show all categories together or filter one category; old entries without a category remain Personal. Each recurring occurrence can be edited separately. Estimates leave focus timers and deadlines unchanged.
 
 Open a task or event and choose **Delete** to remove it. For a repeating task you can also delete all later open occurrences. **Undo** stays available until you dismiss it, delete something else or close the page. A deletion syncs as an empty row without the title. If another device edited the item in the meantime, the edited version stays.
 
