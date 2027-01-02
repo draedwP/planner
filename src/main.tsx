@@ -1113,7 +1113,7 @@ function App() {
   function block(t: CalendarEntry) {
     if (t.id.startsWith("import:")) return (
       <div className="block fixed" key={t.id}>
-        <small>{t.allDay ? "All day" : timeKey(t.plannedAt!)} · Read only</small>{t.title}
+        <small>{categoryLabels[categoryOf(t)]} · {t.allDay ? "All day" : timeKey(t.plannedAt!)} · Read only</small>{t.title}
       </div>
     );
     return (
