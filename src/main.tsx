@@ -893,6 +893,7 @@ function App() {
                 </li>)}
               </ul>}
               {data.deviceToken && <button type="button" disabled={automatic || busy} onClick={async () => {
+                if (!window.confirm("Forget this device’s sign-in? Tasks stay here, but syncing stops until you pair again.")) return;
                 if (!await change(d => ({...d,deviceToken:undefined}))) return;
                 if (access.current) access.current.value = "";
                 setPairingNote("Sign-in removed from this device. Tasks stay here. Also revoke it with the owner key.");

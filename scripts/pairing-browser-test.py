@@ -81,6 +81,7 @@ try:
             owner.get_by_text("Device access revoked.").wait_for()
             press(device, "Sync now")
             device.get_by_text("key", exact=False).first.wait_for()
+            device.once("dialog", lambda dialog: dialog.accept())
             press(device, "Forget this device’s sign-in")
             device.get_by_text("Sign-in removed", exact=False).wait_for()
             device.reload()
