@@ -498,6 +498,7 @@ function App() {
         {check(t)}
         <button className="entry" onClick={() => open(t)}>
           {t.title}
+          <small>{categoryLabels[categoryOf(t)]}</small>
           {taskDetails(t) && <small>{taskDetails(t)}</small>}
           {t.nextStep && <small>{t.nextStep}</small>}
           {t.plannedAt && <small>Planned {stamp(t.plannedAt)}</small>}
