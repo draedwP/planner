@@ -966,3 +966,11 @@ CODEX IMPORT CATEGORY REGRESSION, 2027-01-02
 
 TASKS FOR CLAUDE
 - Review the imported category fallback test with the category UI change; keep drafts unmerged and synthetic-only.
+
+
+CODEX CALENDAR FILTER PLACEMENT, 2027-01-02
+- Moved the Work / University / Personal / All filter group above the calendar week grid so it is immediately visible on narrow screens before the user scans events.
+- Verification: npm test 198/198; npm run build strict TypeScript/Vite/offline passed. PR #70 remains draft and unmerged.
+
+TASKS FOR CLAUDE
+- Review mobile and desktop placement of the category filter group with synthetic fixtures. Keep drafts unmerged and synthetic-only.
