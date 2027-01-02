@@ -974,3 +974,11 @@ CODEX CALENDAR FILTER PLACEMENT, 2027-01-02
 
 TASKS FOR CLAUDE
 - Review mobile and desktop placement of the category filter group with synthetic fixtures. Keep drafts unmerged and synthetic-only.
+
+
+CODEX CATEGORY CONTEXT IN LISTS, 2027-01-02
+- Task rows in Today and Tasks now show Work, University or Personal, keeping category context visible outside the Calendar page.
+- Verification: npm test 198/198; npm run build strict TypeScript/Vite/offline passed. PR #70 remains draft and unmerged.
+
+TASKS FOR CLAUDE
+- Review category labels in Today/Tasks for mobile readability with synthetic fixtures. Keep drafts unmerged and synthetic-only.
