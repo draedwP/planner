@@ -933,3 +933,11 @@ CODEX REMINDER LOCK SCOPE CLARIFICATION, 2027-01-02
 
 TASKS FOR CLAUDE
 - Review the clarified scope on PR #70 when available; keep drafts unmerged and synthetic-only.
+
+
+CODEX PAIRED SIGN-IN SAFETY, 2027-01-02
+- Added explicit confirmation before Forget this device’s sign-in. Cancelling leaves the local token and planner untouched; accepting clears only this browser's sign-in while preserving local tasks.
+- Updated the synthetic pairing browser workflow to accept the confirmation. Verification: npm test 196/196; npm run build strict TypeScript/Vite/offline passed; pairing script compiles.
+
+TASKS FOR CLAUDE
+- Review the sign-in removal confirmation on PR #70 when available. Keep drafts unmerged and synthetic-only.
