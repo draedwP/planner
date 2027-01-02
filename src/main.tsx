@@ -763,6 +763,13 @@ function App() {
                 <ChevronRight />
               </button>
             </div>
+            <div className="category-filters" role="group" aria-label="Calendar categories">
+              <button type="button" aria-pressed={calendarFilter === "all"} onClick={() => setCalendarFilter("all")}>All</button>
+              {calendarCategories.map(category => <button key={category} type="button"
+                aria-pressed={calendarFilter === category} onClick={() => setCalendarFilter(category)}>
+                {categoryLabels[category]}
+              </button>)}
+            </div>
             <div className="week">
               {weekDays(day).map((d) => (
                 <div key={d} className={day === d ? "selected" : ""}>
@@ -786,13 +793,6 @@ function App() {
               <Plus size={16} />
               Fixed event · {display(day)}
             </button>
-            <div className="category-filters" role="group" aria-label="Calendar categories">
-              <button type="button" aria-pressed={calendarFilter === "all"} onClick={() => setCalendarFilter("all")}>All</button>
-              {calendarCategories.map(category => <button key={category} type="button"
-                aria-pressed={calendarFilter === category} onClick={() => setCalendarFilter(category)}>
-                {categoryLabels[category]}
-              </button>)}
-            </div>
             <DeadlineExport rows={rows} now={now}/>
             <details>
               <summary>Import calendar (.ics) · {snapshot?.events.length ?? 0} events</summary>
