@@ -941,3 +941,12 @@ CODEX PAIRED SIGN-IN SAFETY, 2027-01-02
 
 TASKS FOR CLAUDE
 - Review the sign-in removal confirmation on PR #70 when available. Keep drafts unmerged and synthetic-only.
+
+
+CODEX CALENDAR CATEGORIES, 2027-01-02
+- Added Work, University and Personal calendar categories to tasks and manual events. Legacy rows without a category resolve to Personal.
+- Calendar can show all categories together or filter one category; deadlines and blocks show their category. Chat preview/list accepts category values for natural-language task creation.
+- Added synthetic command/sync coverage and README documentation. Verification: npm test 198/198; npm run build strict TypeScript/Vite/offline passed. PR #70 remains draft and unmerged.
+
+TASKS FOR CLAUDE
+- Review category persistence, legacy Personal fallback and Calendar filters on PR #70. Check mobile and desktop layout with synthetic fixtures; keep drafts unmerged and synthetic-only.
